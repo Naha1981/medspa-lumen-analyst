@@ -86,8 +86,10 @@ pytest tests -v
   answer is exact and cannot be embellished. Asking it in the chat works too,
   but the panel is the answer of record.
 * **Mobile layout.** The app shell (header, KPI cards, upload, gaps panel) is
-  mobile-first and clean at 390x844, and Lumen's navigation drawer is hidden
-  below 900px so it cannot cover an answer. Lumen's own chat/chart split is the
-  remaining gap: it renders side by side on a phone, so a stylesheet rule stacks
-  every flex row inside the explorer below 900px. That rule is the part still
-  being proven.
+  mobile-first and clean at 390x844. Lumen's navigation drawer is hidden below
+  900px so it cannot cover an answer, and the explorer has a min-height so it
+  cannot collapse when a card sits under it. The remaining gap is Lumen's own
+  chat/chart split: it stays side by side on a phone, so the answer column is
+  narrow. A rule that stacked every flex row inside the explorer was tried and
+  removed - it collapsed Lumen's splash so the starter questions could not be
+  tapped.
