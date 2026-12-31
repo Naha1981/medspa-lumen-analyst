@@ -136,7 +136,7 @@ def _model_for_free_tier(api_key: str) -> str:
     # the questions working after the big model's daily cap is spent.
     import requests
 
-    for candidate in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"):
+    for candidate in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
         if candidate not in available:
             continue
         try:
@@ -281,6 +281,10 @@ body { background: var(--alabaster); }
 .ms-kpi-value { font-size:clamp(24px,7vw,34px); font-weight:700; color:var(--ink); line-height:1.1; margin-top:3px; }
 .ms-kpi-note { font-size:11.5px; color:var(--muted); margin-top:4px; line-height:1.3; }
 .ms-kpi-accent { border-left:3px solid var(--rose); }
+/* The explorer is a stretch_both Row: without a floor it collapses to nothing
+   when another card sits under it in the same column (which is exactly what a
+   phone does). Give it a floor so the chat always has room. */
+.lumen-host { min-height: 620px; }
 .ms-gaps { background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px 14px 12px 14px; margin-top:14px; }
 .ms-gap-title { font-size:17px; font-weight:700; color:var(--ink); margin:2px 0 8px 0; }
 .ms-note { font-size:12px; color:var(--muted); line-height:1.45; }
@@ -294,16 +298,9 @@ body { background: var(--alabaster); }
    is behind the hamburger and is unaffected. */
 @media (max-width: 899px) {
   .ms-nav-drawer, .lumen-host .MuiDrawer-paper { display: none !important; }
-  /* Lumen renders the chat and the chart/table side by side. On a phone that
-     leaves each pane about 100px wide, so every flex row inside the explorer
-     stacks: the answer gets the full width, with the chart below it. */
-  .lumen-host .bk-panel-models-layout-Row,
-  .lumen-host .mui-panel-models-layout-Row,
-  .lumen-host [class*="layout-Row"] {
-    flex-direction: column !important;
-    align-items: stretch !important;
-  }
-  .lumen-host [class*="layout-Row"] > * { width: 100% !important; min-width: 0 !important; }
+  /* NOTE: a rule stacking every flex row inside the explorer was tried and
+     removed: it collapsed Lumen's own splash so the starter questions could not
+     be tapped on a phone. Lumen's chat/chart split still needs a real fix. */
 }
 @media (min-width: 900px) { .ms-kpis-main { display:none; } }
 @media (max-width: 899px) { .ms-kpis-side { display:none; } }
