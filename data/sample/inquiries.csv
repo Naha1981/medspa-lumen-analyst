@@ -1,0 +1,231 @@
+inquiry_id,inquiry_date,branch,channel,campaign_name,intake_method,service_requested,service_category,converted_to_booking
+INQ-0001,2026-10-15,Sandton,Google Search,GOOGLE-SAN,Website_Form,Body Contouring Package,Package,False
+INQ-0002,2026-11-02,Sandton,Referral,,Website_Form,Body Contouring Package,Package,True
+INQ-0003,2026-11-23,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0004,2026-11-19,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0005,2026-11-17,Bryanston,Google Search,GOOGLE-BRY,WhatsApp_DM,Body Contouring Package,Package,True
+INQ-0006,2026-11-19,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0007,2026-11-29,Sandton,Referral,,WhatsApp_DM,Anti-Wrinkle Injectable,Doctor_Injectable,True
+INQ-0008,2026-12-21,Centurion,Fresha Boost,FRESHA-CEN,WhatsApp_DM,Laser Hair Removal Package,Package,True
+INQ-0009,2026-11-15,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0010,2026-12-28,Sandton,Fresha Boost,FRESHA-SAN,Website_Form,R299 Express Peel,Promo,False
+INQ-0011,2026-12-29,Bryanston,Fresha Boost,FRESHA-BRY,Website_Form,R199 Glow Facial,Promo,False
+INQ-0012,2026-11-25,Bryanston,Fresha Boost,FRESHA-BRY,Website_Form,Hydrafacial,Doctor_Injectable,False
+INQ-0013,2026-12-02,Sandton,Referral,,Phone,Body Contouring Package,Package,True
+INQ-0014,2026-12-02,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,R199 Glow Facial,Promo,True
+INQ-0015,2026-10-30,Sandton,Google Search,GOOGLE-SAN,Phone,Dermal Filler,Doctor_Injectable,False
+INQ-0016,2026-11-10,Sandton,TikTok,TIKTOK-SAN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0017,2026-10-16,Sandton,TikTok,TIKTOK-SAN,Phone,Hydrafacial,Doctor_Injectable,True
+INQ-0018,2026-11-14,Sandton,Referral,,Website_Form,Anti-Wrinkle Injectable,Doctor_Injectable,True
+INQ-0019,2026-12-07,Centurion,Fresha Boost,FRESHA-CEN,Phone,Laser Hair Removal Package,Package,True
+INQ-0020,2026-10-23,Centurion,TikTok,TIKTOK-CEN,WhatsApp_DM,Laser Hair Removal Package,Package,True
+INQ-0021,2026-12-11,Sandton,Google Search,GOOGLE-SAN,Website_Form,Laser Hair Removal Package,Package,True
+INQ-0022,2026-12-21,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,Laser Hair Removal Package,Package,True
+INQ-0023,2026-12-05,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0024,2026-10-16,Bryanston,Google Search,GOOGLE-BRY,Website_Form,Body Contouring Package,Package,False
+INQ-0025,2026-10-24,Centurion,Google Search,GOOGLE-CEN,Phone,Laser Hair Removal Package,Package,True
+INQ-0026,2026-12-24,Sandton,Referral,,WhatsApp_DM,Anti-Wrinkle Injectable,Doctor_Injectable,True
+INQ-0027,2026-11-17,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,Laser Hair Removal Package,Package,True
+INQ-0028,2026-12-18,Sandton,Referral,,Website_Form,Dermal Filler,Doctor_Injectable,False
+INQ-0029,2026-12-17,Sandton,Google Search,GOOGLE-SAN,Website_Form,Dermal Filler,Doctor_Injectable,False
+INQ-0030,2026-12-22,Centurion,Instagram Ads,INSTAGRAM-CEN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0031,2026-12-17,Sandton,Fresha Boost,FRESHA-SAN,Phone,R199 Glow Facial,Promo,True
+INQ-0032,2026-12-29,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,Laser Hair Removal Package,Package,True
+INQ-0033,2026-12-27,Bryanston,TikTok,TIKTOK-BRY,Phone,R199 Glow Facial,Promo,True
+INQ-0034,2026-10-20,Centurion,Instagram Ads,INSTAGRAM-CEN,Website_Form,R199 Glow Facial,Promo,False
+INQ-0035,2026-11-16,Bryanston,TikTok,TIKTOK-BRY,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0036,2026-11-28,Sandton,Google Search,GOOGLE-SAN,Website_Form,Dermal Filler,Doctor_Injectable,False
+INQ-0037,2026-12-07,Bryanston,Google Search,GOOGLE-BRY,Website_Form,Body Contouring Package,Package,True
+INQ-0038,2026-11-09,Sandton,Fresha Boost,FRESHA-SAN,Phone,R199 Glow Facial,Promo,True
+INQ-0039,2026-12-27,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0040,2026-10-03,Centurion,Google Search,GOOGLE-CEN,Website_Form,Laser Hair Removal Package,Package,True
+INQ-0041,2026-11-20,Sandton,Google Search,GOOGLE-SAN,Phone,Laser Hair Removal Package,Package,True
+INQ-0042,2026-10-17,Bryanston,Referral,,WhatsApp_DM,Body Contouring Package,Package,True
+INQ-0043,2026-12-08,Bryanston,TikTok,TIKTOK-BRY,WhatsApp_DM,R299 Express Peel,Promo,True
+INQ-0044,2026-12-21,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0045,2026-11-24,Sandton,Google Search,GOOGLE-SAN,Website_Form,Anti-Wrinkle Injectable,Doctor_Injectable,True
+INQ-0046,2026-10-20,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R299 Express Peel,Promo,False
+INQ-0047,2026-11-03,Sandton,Referral,,WhatsApp_DM,Body Contouring Package,Package,False
+INQ-0048,2026-12-02,Bryanston,Fresha Boost,FRESHA-BRY,Phone,Laser Hair Removal Package,Package,False
+INQ-0049,2026-12-19,Centurion,Google Search,GOOGLE-CEN,Phone,Laser Hair Removal Package,Package,True
+INQ-0050,2026-11-03,Centurion,Fresha Boost,FRESHA-CEN,Phone,R199 Glow Facial,Promo,False
+INQ-0051,2026-10-16,Bryanston,Google Search,GOOGLE-BRY,Phone,Body Contouring Package,Package,True
+INQ-0052,2026-11-02,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0053,2026-11-18,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0054,2026-12-21,Sandton,Referral,,WhatsApp_DM,Anti-Wrinkle Injectable,Doctor_Injectable,False
+INQ-0055,2026-12-21,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R299 Express Peel,Promo,False
+INQ-0056,2026-11-01,Sandton,Fresha Boost,FRESHA-SAN,Phone,Hydrafacial,Doctor_Injectable,True
+INQ-0057,2026-11-17,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0058,2026-11-16,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0059,2026-10-12,Sandton,Google Search,GOOGLE-SAN,Website_Form,Laser Hair Removal Package,Package,True
+INQ-0060,2026-12-14,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0061,2026-12-31,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0062,2026-12-28,Bryanston,Fresha Boost,FRESHA-BRY,Phone,Hydrafacial,Doctor_Injectable,True
+INQ-0063,2026-11-30,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0064,2026-12-14,Bryanston,Fresha Boost,FRESHA-BRY,Website_Form,Hydrafacial,Doctor_Injectable,True
+INQ-0065,2026-11-09,Centurion,Referral,,Phone,Body Contouring Package,Package,True
+INQ-0066,2026-12-09,Centurion,TikTok,TIKTOK-CEN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0067,2026-10-21,Sandton,Fresha Boost,FRESHA-SAN,WhatsApp_DM,Hydrafacial,Doctor_Injectable,False
+INQ-0068,2026-11-25,Centurion,TikTok,TIKTOK-CEN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0069,2026-12-05,Centurion,Fresha Boost,FRESHA-CEN,Website_Form,Laser Hair Removal Package,Package,False
+INQ-0070,2026-11-05,Bryanston,TikTok,TIKTOK-BRY,WhatsApp_DM,Laser Hair Removal Package,Package,False
+INQ-0071,2026-11-05,Bryanston,Google Search,GOOGLE-BRY,Website_Form,Anti-Wrinkle Injectable,Doctor_Injectable,False
+INQ-0072,2026-11-22,Centurion,Instagram Ads,INSTAGRAM-CEN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0073,2026-10-31,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0074,2026-10-06,Sandton,Referral,,WhatsApp_DM,Body Contouring Package,Package,False
+INQ-0075,2026-12-09,Sandton,Google Search,GOOGLE-SAN,Website_Form,Anti-Wrinkle Injectable,Doctor_Injectable,False
+INQ-0076,2026-12-10,Bryanston,Fresha Boost,FRESHA-BRY,Website_Form,R199 Glow Facial,Promo,True
+INQ-0077,2026-12-13,Bryanston,Google Search,GOOGLE-BRY,Phone,Laser Hair Removal Package,Package,True
+INQ-0078,2026-10-29,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0079,2026-11-24,Bryanston,Fresha Boost,FRESHA-BRY,Website_Form,R199 Glow Facial,Promo,False
+INQ-0080,2026-10-29,Centurion,Google Search,GOOGLE-CEN,Website_Form,Body Contouring Package,Package,True
+INQ-0081,2026-12-29,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0082,2026-12-22,Bryanston,Instagram Ads,INSTAGRAM-BRY,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0083,2026-12-27,Bryanston,TikTok,TIKTOK-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0084,2026-10-13,Centurion,TikTok,TIKTOK-CEN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0085,2026-12-15,Bryanston,TikTok,TIKTOK-BRY,Phone,R199 Glow Facial,Promo,False
+INQ-0086,2026-11-20,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0087,2026-12-13,Centurion,TikTok,TIKTOK-CEN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0088,2026-10-27,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0089,2026-11-02,Sandton,TikTok,TIKTOK-SAN,WhatsApp_DM,R199 Glow Facial,Promo,True
+INQ-0090,2026-12-16,Bryanston,Google Search,GOOGLE-BRY,Phone,Dermal Filler,Doctor_Injectable,False
+INQ-0091,2026-12-06,Bryanston,Referral,,Phone,Laser Hair Removal Package,Package,False
+INQ-0092,2026-12-14,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0093,2026-12-27,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0094,2026-11-10,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0095,2026-12-28,Sandton,Referral,,WhatsApp_DM,Laser Hair Removal Package,Package,False
+INQ-0096,2026-11-23,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R299 Express Peel,Promo,False
+INQ-0097,2026-11-24,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0098,2026-11-11,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,Laser Hair Removal Package,Package,True
+INQ-0099,2026-11-21,Sandton,Referral,,WhatsApp_DM,Laser Hair Removal Package,Package,True
+INQ-0100,2026-12-30,Sandton,Referral,,Phone,Laser Hair Removal Package,Package,True
+INQ-0101,2026-12-14,Bryanston,TikTok,TIKTOK-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0102,2026-11-20,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,Laser Hair Removal Package,Package,False
+INQ-0103,2026-10-25,Sandton,Referral,,WhatsApp_DM,Body Contouring Package,Package,True
+INQ-0104,2026-11-22,Bryanston,Instagram Ads,INSTAGRAM-BRY,Phone,Laser Hair Removal Package,Package,True
+INQ-0105,2026-11-06,Centurion,Google Search,GOOGLE-CEN,Phone,Laser Hair Removal Package,Package,False
+INQ-0106,2026-12-26,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0107,2026-11-18,Centurion,Fresha Boost,FRESHA-CEN,Website_Form,Laser Hair Removal Package,Package,False
+INQ-0108,2026-12-02,Bryanston,Fresha Boost,FRESHA-BRY,Website_Form,R199 Glow Facial,Promo,False
+INQ-0109,2026-11-29,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0110,2026-12-01,Bryanston,TikTok,TIKTOK-BRY,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0111,2026-12-18,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0112,2026-10-11,Bryanston,Fresha Boost,FRESHA-BRY,WhatsApp_DM,R299 Express Peel,Promo,False
+INQ-0113,2026-11-27,Bryanston,Referral,,Website_Form,Laser Hair Removal Package,Package,True
+INQ-0114,2026-11-22,Bryanston,TikTok,TIKTOK-BRY,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0115,2026-12-21,Sandton,Google Search,GOOGLE-SAN,Phone,Dermal Filler,Doctor_Injectable,False
+INQ-0116,2026-12-22,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0117,2026-12-13,Sandton,Google Search,GOOGLE-SAN,WhatsApp_DM,R299 Express Peel,Promo,True
+INQ-0118,2026-12-10,Sandton,Google Search,GOOGLE-SAN,WhatsApp_DM,Laser Hair Removal Package,Package,False
+INQ-0119,2026-10-24,Sandton,Fresha Boost,FRESHA-SAN,Website_Form,R299 Express Peel,Promo,False
+INQ-0120,2026-12-22,Bryanston,Fresha Boost,FRESHA-BRY,Website_Form,R199 Glow Facial,Promo,False
+INQ-0121,2026-11-04,Sandton,Referral,,Phone,Laser Hair Removal Package,Package,True
+INQ-0122,2026-10-25,Sandton,Fresha Boost,FRESHA-SAN,WhatsApp_DM,Hydrafacial,Doctor_Injectable,True
+INQ-0123,2026-11-03,Sandton,Google Search,GOOGLE-SAN,Phone,Laser Hair Removal Package,Package,False
+INQ-0124,2026-12-01,Sandton,TikTok,TIKTOK-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0125,2026-11-06,Centurion,TikTok,TIKTOK-CEN,Phone,R199 Glow Facial,Promo,False
+INQ-0126,2026-11-25,Bryanston,Fresha Boost,FRESHA-BRY,Website_Form,Hydrafacial,Doctor_Injectable,False
+INQ-0127,2026-12-05,Sandton,Fresha Boost,FRESHA-SAN,Phone,R299 Express Peel,Promo,False
+INQ-0128,2026-12-05,Bryanston,Fresha Boost,FRESHA-BRY,Phone,Laser Hair Removal Package,Package,False
+INQ-0129,2026-12-12,Bryanston,TikTok,TIKTOK-BRY,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0130,2026-11-28,Sandton,Fresha Boost,FRESHA-SAN,Website_Form,R199 Glow Facial,Promo,False
+INQ-0131,2026-12-19,Bryanston,Referral,,WhatsApp_DM,Body Contouring Package,Package,True
+INQ-0132,2026-12-29,Centurion,Fresha Boost,FRESHA-CEN,Website_Form,R199 Glow Facial,Promo,True
+INQ-0133,2026-12-29,Centurion,Fresha Boost,FRESHA-CEN,Phone,Laser Hair Removal Package,Package,False
+INQ-0134,2026-11-21,Sandton,Fresha Boost,FRESHA-SAN,Website_Form,R299 Express Peel,Promo,False
+INQ-0135,2026-10-20,Bryanston,Google Search,GOOGLE-BRY,Phone,Dermal Filler,Doctor_Injectable,True
+INQ-0136,2026-11-01,Sandton,Referral,,WhatsApp_DM,Dermal Filler,Doctor_Injectable,True
+INQ-0137,2026-10-23,Centurion,Referral,,Phone,Laser Hair Removal Package,Package,False
+INQ-0138,2026-10-23,Sandton,TikTok,TIKTOK-SAN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0139,2026-12-13,Bryanston,Fresha Boost,FRESHA-BRY,WhatsApp_DM,R299 Express Peel,Promo,True
+INQ-0140,2026-12-28,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0141,2026-10-19,Sandton,TikTok,TIKTOK-SAN,Phone,R299 Express Peel,Promo,False
+INQ-0142,2026-10-29,Bryanston,Referral,,Phone,Laser Hair Removal Package,Package,True
+INQ-0143,2026-12-02,Centurion,Google Search,GOOGLE-CEN,Phone,Anti-Wrinkle Injectable,Doctor_Injectable,True
+INQ-0144,2026-10-15,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0145,2026-10-24,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0146,2026-11-04,Sandton,Fresha Boost,FRESHA-SAN,Website_Form,R199 Glow Facial,Promo,True
+INQ-0147,2026-11-02,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0148,2026-12-13,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0149,2026-12-27,Centurion,Google Search,GOOGLE-CEN,Website_Form,Laser Hair Removal Package,Package,True
+INQ-0150,2026-12-29,Centurion,Fresha Boost,FRESHA-CEN,Phone,R299 Express Peel,Promo,True
+INQ-0151,2026-12-25,Bryanston,TikTok,TIKTOK-BRY,WhatsApp_DM,R199 Glow Facial,Promo,True
+INQ-0152,2026-12-05,Sandton,Google Search,GOOGLE-SAN,Website_Form,Body Contouring Package,Package,True
+INQ-0153,2026-12-03,Sandton,Referral,,WhatsApp_DM,Laser Hair Removal Package,Package,True
+INQ-0154,2026-12-12,Bryanston,Fresha Boost,FRESHA-BRY,Phone,Hydrafacial,Doctor_Injectable,True
+INQ-0155,2026-11-18,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0156,2026-12-26,Sandton,Google Search,GOOGLE-SAN,Website_Form,Body Contouring Package,Package,True
+INQ-0157,2026-12-18,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R299 Express Peel,Promo,False
+INQ-0158,2026-11-13,Bryanston,Google Search,GOOGLE-BRY,Website_Form,Body Contouring Package,Package,False
+INQ-0159,2026-12-03,Bryanston,Referral,,WhatsApp_DM,Dermal Filler,Doctor_Injectable,True
+INQ-0160,2026-10-20,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0161,2026-12-20,Sandton,Fresha Boost,FRESHA-SAN,Phone,Laser Hair Removal Package,Package,False
+INQ-0162,2026-12-26,Centurion,Google Search,GOOGLE-CEN,Phone,Body Contouring Package,Package,False
+INQ-0163,2026-11-12,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0164,2026-12-05,Centurion,Google Search,GOOGLE-CEN,Website_Form,Body Contouring Package,Package,True
+INQ-0165,2026-11-14,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0166,2026-10-25,Centurion,Google Search,GOOGLE-CEN,Website_Form,Body Contouring Package,Package,True
+INQ-0167,2026-11-20,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0168,2026-12-09,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0169,2026-10-05,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0170,2026-10-05,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0171,2026-12-20,Sandton,TikTok,TIKTOK-SAN,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0172,2026-12-26,Sandton,Fresha Boost,FRESHA-SAN,Website_Form,R199 Glow Facial,Promo,False
+INQ-0173,2026-10-21,Bryanston,Google Search,GOOGLE-BRY,Phone,Laser Hair Removal Package,Package,True
+INQ-0174,2026-12-26,Sandton,Fresha Boost,FRESHA-SAN,Phone,Laser Hair Removal Package,Package,True
+INQ-0175,2026-11-16,Centurion,Instagram Ads,INSTAGRAM-CEN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0176,2026-10-20,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0177,2026-12-18,Centurion,TikTok,TIKTOK-CEN,WhatsApp_DM,R299 Express Peel,Promo,True
+INQ-0178,2026-12-07,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0179,2026-11-21,Centurion,Google Search,GOOGLE-CEN,Phone,Anti-Wrinkle Injectable,Doctor_Injectable,False
+INQ-0180,2026-12-05,Bryanston,Google Search,GOOGLE-BRY,Phone,Dermal Filler,Doctor_Injectable,True
+INQ-0181,2026-10-13,Sandton,TikTok,TIKTOK-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0182,2026-10-16,Sandton,TikTok,TIKTOK-SAN,Instagram_DM,R299 Express Peel,Promo,False
+INQ-0183,2026-11-29,Centurion,Google Search,GOOGLE-CEN,Website_Form,Laser Hair Removal Package,Package,False
+INQ-0184,2026-11-10,Centurion,Google Search,GOOGLE-CEN,Phone,Anti-Wrinkle Injectable,Doctor_Injectable,True
+INQ-0185,2026-11-12,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,Laser Hair Removal Package,Package,True
+INQ-0186,2026-11-20,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0187,2026-11-11,Sandton,TikTok,TIKTOK-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0188,2026-12-09,Centurion,Google Search,GOOGLE-CEN,Website_Form,Body Contouring Package,Package,True
+INQ-0189,2026-11-11,Bryanston,Google Search,GOOGLE-BRY,WhatsApp_DM,Dermal Filler,Doctor_Injectable,True
+INQ-0190,2026-11-16,Sandton,TikTok,TIKTOK-SAN,Phone,R199 Glow Facial,Promo,False
+INQ-0191,2026-12-18,Centurion,TikTok,TIKTOK-CEN,Instagram_DM,R299 Express Peel,Promo,False
+INQ-0192,2026-12-06,Centurion,Fresha Boost,FRESHA-CEN,Phone,R299 Express Peel,Promo,True
+INQ-0193,2026-12-27,Sandton,TikTok,TIKTOK-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0194,2026-10-19,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R299 Express Peel,Promo,False
+INQ-0195,2026-12-15,Centurion,Referral,,Phone,Laser Hair Removal Package,Package,True
+INQ-0196,2026-12-18,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,R299 Express Peel,Promo,True
+INQ-0197,2026-11-20,Sandton,TikTok,TIKTOK-SAN,WhatsApp_DM,R199 Glow Facial,Promo,True
+INQ-0198,2026-12-18,Bryanston,TikTok,TIKTOK-BRY,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0199,2026-11-22,Centurion,TikTok,TIKTOK-CEN,Website_Form,Hydrafacial,Doctor_Injectable,True
+INQ-0200,2026-12-17,Sandton,TikTok,TIKTOK-SAN,Phone,R299 Express Peel,Promo,True
+INQ-0201,2026-10-19,Sandton,Google Search,GOOGLE-SAN,WhatsApp_DM,Laser Hair Removal Package,Package,False
+INQ-0202,2026-12-25,Centurion,TikTok,TIKTOK-CEN,WhatsApp_DM,R199 Glow Facial,Promo,True
+INQ-0203,2026-11-12,Sandton,Referral,,Phone,Laser Hair Removal Package,Package,True
+INQ-0204,2026-11-15,Sandton,TikTok,TIKTOK-SAN,Instagram_DM,Hydrafacial,Doctor_Injectable,True
+INQ-0205,2026-10-23,Centurion,Fresha Boost,FRESHA-CEN,Phone,Laser Hair Removal Package,Package,True
+INQ-0206,2026-11-21,Centurion,Google Search,GOOGLE-CEN,Website_Form,Anti-Wrinkle Injectable,Doctor_Injectable,True
+INQ-0207,2026-12-12,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,R199 Glow Facial,Promo,True
+INQ-0208,2026-11-18,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,False
+INQ-0209,2026-10-07,Bryanston,Instagram Ads,INSTAGRAM-BRY,WhatsApp_DM,R199 Glow Facial,Promo,False
+INQ-0210,2026-11-03,Sandton,Instagram Ads,INSTAGRAM-SAN,Instagram_DM,R199 Glow Facial,Promo,True
+INQ-0211,2026-11-27,Bryanston,Instagram Ads,INSTAGRAM-BRY,Website_Form,R199 Glow Facial,Promo,False
+INQ-0212,2026-12-05,Centurion,Google Search,GOOGLE-CEN,Website_Form,Laser Hair Removal Package,Package,False
+INQ-0213,2026-12-13,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,R199 Glow Facial,Promo,True
+INQ-0214,2026-11-29,Centurion,Fresha Boost,FRESHA-CEN,Website_Form,R199 Glow Facial,Promo,False
+INQ-0215,2026-12-05,Sandton,Fresha Boost,FRESHA-SAN,Phone,Hydrafacial,Doctor_Injectable,False
+INQ-0216,2026-10-12,Sandton,Fresha Boost,FRESHA-SAN,Website_Form,R199 Glow Facial,Promo,True
+INQ-0217,2026-11-28,Sandton,Referral,,WhatsApp_DM,Dermal Filler,Doctor_Injectable,True
+INQ-0218,2026-12-22,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0219,2026-12-24,Sandton,TikTok,TIKTOK-SAN,Website_Form,R299 Express Peel,Promo,False
+INQ-0220,2026-11-26,Centurion,Google Search,GOOGLE-CEN,Website_Form,Dermal Filler,Doctor_Injectable,False
+INQ-0221,2026-11-28,Bryanston,Instagram Ads,INSTAGRAM-BRY,Instagram_DM,R299 Express Peel,Promo,True
+INQ-0222,2026-11-19,Sandton,Google Search,GOOGLE-SAN,Website_Form,Laser Hair Removal Package,Package,False
+INQ-0223,2026-12-31,Sandton,Instagram Ads,INSTAGRAM-SAN,WhatsApp_DM,R199 Glow Facial,Promo,True
+INQ-0224,2026-11-14,Centurion,Referral,,Phone,Anti-Wrinkle Injectable,Doctor_Injectable,False
+INQ-0225,2026-12-16,Bryanston,Referral,,Phone,Laser Hair Removal Package,Package,True
+INQ-0226,2026-11-30,Sandton,Fresha Boost,FRESHA-SAN,Website_Form,R299 Express Peel,Promo,False
+INQ-0227,2026-12-01,Bryanston,Referral,,Phone,Anti-Wrinkle Injectable,Doctor_Injectable,True
+INQ-0228,2026-12-13,Sandton,Google Search,GOOGLE-SAN,Website_Form,Body Contouring Package,Package,True
+INQ-0229,2026-11-21,Sandton,Google Search,GOOGLE-SAN,Website_Form,Body Contouring Package,Package,False
+INQ-0230,2026-12-21,Sandton,Referral,,WhatsApp_DM,Body Contouring Package,Package,True
