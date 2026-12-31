@@ -1,0 +1,148 @@
+booking_id,inquiry_id,client_id,visit_date,branch,service_category,treatment_name,is_promo,booking_source,revenue_zar,consumables_cost_zar,retail_upsell_zar,rebooked_within_60d
+BK-0024,INQ-0040,CL-0021,2026-10-03,Centurion,Package,Laser Hair Removal Package,False,Fresha,3938.42,823.75,1434.20,False
+BK-0135,,CL-0096,2026-10-03,Sandton,Promo,R199 Glow Facial,True,WalkIn_Untracked,221.62,132.44,0.00,True
+BK-0121,INQ-0216,CL-0085,2026-10-13,Sandton,Promo,R199 Glow Facial,True,Fresha,297.98,166.03,0.00,False
+BK-0036,INQ-0059,CL-0028,2026-10-16,Sandton,Package,Laser Hair Removal Package,False,Booksy,7411.64,1416.04,1422.42,True
+BK-0136,,CL-0097,2026-10-18,Bryanston,Doctor_Injectable,Dermal Filler,False,WalkIn_Untracked,3364.32,1138.20,532.08,True
+BK-0139,,CL-0099,2026-10-18,Sandton,Package,Body Contouring Package,False,WalkIn_Untracked,5488.17,1346.66,1269.00,True
+BK-0100,INQ-0181,CL-0071,2026-10-19,Sandton,Promo,R199 Glow Facial,True,Booksy,254.01,156.65,0.00,False
+BK-0133,,CL-0095,2026-10-19,Sandton,Doctor_Injectable,Dermal Filler,False,WalkIn_Untracked,4092.36,1399.27,0.00,True
+BK-0092,INQ-0169,CL-0065,2026-10-22,Bryanston,Promo,R199 Glow Facial,True,Fresha,207.96,122.45,0.00,False
+BK-0145,,CL-0102,2026-10-22,Bryanston,Package,Body Contouring Package,False,WalkIn_Untracked,6489.67,1528.24,1051.61,True
+BK-0069,INQ-0135,CL-0050,2026-10-23,Bryanston,Doctor_Injectable,Dermal Filler,False,Booksy,3366.27,1142.54,0.00,True
+BK-0138,,CL-0097,2026-10-24,Bryanston,Package,Laser Hair Removal Package,False,WalkIn_Untracked,4105.50,857.31,1408.98,True
+BK-0008,INQ-0017,CL-0007,2026-10-25,Sandton,Doctor_Injectable,Hydrafacial,False,Fresha,1362.79,441.64,355.99,False
+BK-0090,INQ-0166,CL-0061,2026-10-27,Centurion,Package,Body Contouring Package,False,Fresha,5340.00,1307.62,1103.25,True
+BK-0031,INQ-0051,CL-0026,2026-10-31,Bryanston,Package,Body Contouring Package,False,Fresha,5881.46,1502.21,0.00,True
+BK-0047,INQ-0084,CL-0034,2026-11-01,Centurion,Promo,R199 Glow Facial,True,Fresha,253.92,148.02,0.00,False
+BK-0026,INQ-0042,CL-0011,2026-11-02,Bryanston,Package,Body Contouring Package,False,Fresha,6242.18,1199.81,0.00,True
+BK-0048,INQ-0088,CL-0035,2026-11-02,Sandton,Promo,R199 Glow Facial,True,Booksy,258.58,156.47,0.00,False
+BK-0077,INQ-0147,CL-0055,2026-11-02,Bryanston,Promo,R299 Express Peel,True,Fresha,267.66,152.41,0.00,False
+BK-0093,INQ-0173,CL-0066,2026-11-02,Bryanston,Package,Laser Hair Removal Package,False,Fresha,5051.20,939.16,0.00,False
+BK-0146,,CL-0103,2026-11-02,Centurion,Promo,R199 Glow Facial,True,WalkIn_Untracked,210.60,124.86,0.00,True
+BK-0045,INQ-0080,CL-0032,2026-11-03,Centurion,Package,Body Contouring Package,False,Booksy,6969.32,1757.29,0.00,False
+BK-0096,INQ-0176,CL-0068,2026-11-03,Sandton,Promo,R199 Glow Facial,True,Fresha,199.68,115.35,0.00,False
+BK-0119,INQ-0210,CL-0083,2026-11-03,Sandton,Promo,R199 Glow Facial,True,Fresha,226.49,133.09,0.00,False
+BK-0011,INQ-0020,CL-0010,2026-11-05,Centurion,Package,Laser Hair Removal Package,False,Fresha,6008.66,1203.40,0.00,True
+BK-0056,INQ-0103,CL-0002,2026-11-05,Sandton,Package,Body Contouring Package,False,Fresha,5811.78,1319.38,0.00,True
+BK-0063,INQ-0121,CL-0047,2026-11-05,Sandton,Package,Laser Hair Removal Package,False,Fresha,5208.80,1118.30,0.00,False
+BK-0116,INQ-0205,CL-0022,2026-11-05,Centurion,Package,Laser Hair Removal Package,False,Fresha,5192.16,1111.47,1447.45,False
+BK-0076,INQ-0146,CL-0054,2026-11-06,Sandton,Promo,R199 Glow Facial,True,Booksy,240.24,146.30,0.00,False
+BK-0071,INQ-0138,CL-0052,2026-11-07,Sandton,Promo,R299 Express Peel,True,Fresha,298.07,166.19,0.00,False
+BK-0034,INQ-0056,CL-0027,2026-11-09,Sandton,Doctor_Injectable,Hydrafacial,False,Booksy,1039.23,342.17,0.00,True
+BK-0064,INQ-0122,CL-0046,2026-11-10,Sandton,Doctor_Injectable,Hydrafacial,False,Booksy,1215.37,369.46,438.27,True
+BK-0137,,CL-0098,2026-11-10,Bryanston,Promo,R199 Glow Facial,True,WalkIn_Untracked,266.71,147.97,0.00,False
+BK-0015,INQ-0025,CL-0014,2026-11-12,Centurion,Package,Laser Hair Removal Package,False,Fresha,6961.23,1330.84,1225.50,True
+BK-0051,INQ-0094,CL-0030,2026-11-12,Bryanston,Promo,R199 Glow Facial,True,Booksy,244.34,143.17,0.00,False
+BK-0053,INQ-0098,CL-0038,2026-11-12,Sandton,Package,Laser Hair Removal Package,False,Fresha,3755.04,937.22,0.00,True
+BK-0049,INQ-0089,CL-0035,2026-11-13,Sandton,Promo,R199 Glow Facial,True,Booksy,210.22,127.82,0.00,False
+BK-0131,,CL-0093,2026-11-15,Bryanston,Package,Laser Hair Removal Package,False,WalkIn_Untracked,5441.35,1110.37,881.47,True
+BK-0001,INQ-0002,CL-0001,2026-11-16,Sandton,Package,Body Contouring Package,False,Booksy,7102.68,1840.02,1311.20,True
+BK-0044,INQ-0078,CL-0031,2026-11-16,Bryanston,Promo,R199 Glow Facial,True,Fresha,234.96,133.11,0.00,False
+BK-0070,INQ-0136,CL-0051,2026-11-18,Sandton,Doctor_Injectable,Dermal Filler,False,Booksy,3209.06,1163.90,0.00,True
+BK-0074,INQ-0142,CL-0053,2026-11-18,Bryanston,Package,Laser Hair Removal Package,False,Fresha,6786.37,1680.68,1168.89,True
+BK-0143,,CL-0008,2026-11-18,Bryanston,Package,Laser Hair Removal Package,False,WalkIn_Untracked,7317.81,1711.82,893.90,True
+BK-0009,INQ-0018,CL-0008,2026-11-19,Sandton,Doctor_Injectable,Anti-Wrinkle Injectable,False,Booksy,2015.87,710.99,0.00,False
+BK-0032,INQ-0052,CL-0002,2026-11-19,Sandton,Promo,R199 Glow Facial,True,Booksy,238.45,136.91,0.00,False
+BK-0102,INQ-0185,CL-0072,2026-11-19,Sandton,Package,Laser Hair Removal Package,False,Fresha,6360.95,1496.32,1493.96,True
+BK-0054,INQ-0099,CL-0039,2026-11-22,Sandton,Package,Laser Hair Removal Package,False,Fresha,6575.89,1536.18,0.00,True
+BK-0141,,CL-0082,2026-11-22,Centurion,Promo,R199 Glow Facial,True,WalkIn_Untracked,278.38,157.77,0.00,False
+BK-0144,,CL-0027,2026-11-22,Sandton,Package,Body Contouring Package,False,WalkIn_Untracked,5406.83,1269.73,949.24,True
+BK-0003,INQ-0006,CL-0002,2026-11-23,Centurion,Promo,R199 Glow Facial,True,Booksy,201.63,118.72,0.00,False
+BK-0022,INQ-0038,CL-0010,2026-11-23,Sandton,Promo,R199 Glow Facial,True,Fresha,250.55,143.55,0.00,False
+BK-0041,INQ-0065,CL-0029,2026-11-23,Centurion,Package,Body Contouring Package,False,Booksy,4242.25,906.14,1288.36,True
+BK-0101,INQ-0184,CL-0039,2026-11-24,Centurion,Doctor_Injectable,Anti-Wrinkle Injectable,False,Booksy,1896.82,697.69,0.00,False
+BK-0115,INQ-0204,CL-0050,2026-11-24,Sandton,Doctor_Injectable,Hydrafacial,False,Fresha,1386.87,423.07,290.93,True
+BK-0002,INQ-0005,CL-0001,2026-11-26,Bryanston,Package,Body Contouring Package,False,Booksy,6335.43,1614.98,1365.90,True
+BK-0033,INQ-0053,CL-0018,2026-11-27,Bryanston,Promo,R199 Glow Facial,True,Fresha,243.24,138.15,0.00,False
+BK-0103,INQ-0187,CL-0073,2026-11-27,Sandton,Promo,R199 Glow Facial,True,Fresha,278.07,159.94,0.00,False
+BK-0017,INQ-0027,CL-0015,2026-11-28,Sandton,Package,Laser Hair Removal Package,False,Fresha,5479.58,1324.76,1155.88,True
+BK-0060,INQ-0113,CL-0044,2026-11-28,Bryanston,Package,Laser Hair Removal Package,False,Booksy,5109.06,1003.44,1411.42,True
+BK-0085,INQ-0155,CL-0060,2026-11-28,Bryanston,Promo,R199 Glow Facial,True,Booksy,257.70,155.30,0.00,False
+BK-0114,INQ-0203,CL-0082,2026-11-28,Sandton,Package,Laser Hair Removal Package,False,Fresha,5945.23,1314.43,1399.59,True
+BK-0029,INQ-0045,CL-0025,2026-11-29,Sandton,Doctor_Injectable,Anti-Wrinkle Injectable,False,Booksy,2279.26,748.38,0.00,False
+BK-0091,INQ-0167,CL-0064,2026-11-29,Bryanston,Promo,R199 Glow Facial,True,Fresha,225.98,126.39,0.00,False
+BK-0130,,CL-0037,2026-11-30,Sandton,Doctor_Injectable,Hydrafacial,False,WalkIn_Untracked,991.16,319.90,400.38,True
+BK-0132,,CL-0094,2026-11-30,Sandton,Promo,R199 Glow Facial,True,WalkIn_Untracked,199.07,122.84,0.00,False
+BK-0057,INQ-0104,CL-0041,2026-12-01,Bryanston,Package,Laser Hair Removal Package,False,Fresha,5677.78,1233.41,0.00,True
+BK-0088,INQ-0163,CL-0063,2026-12-01,Sandton,Promo,R199 Glow Facial,True,Booksy,231.64,137.68,0.00,False
+BK-0095,INQ-0175,CL-0067,2026-12-01,Centurion,Promo,R199 Glow Facial,True,Fresha,293.42,176.19,0.00,False
+BK-0105,INQ-0189,CL-0075,2026-12-01,Bryanston,Doctor_Injectable,Dermal Filler,False,Booksy,3130.55,1201.19,284.51,True
+BK-0035,INQ-0057,CL-0025,2026-12-03,Sandton,Promo,R299 Express Peel,True,Fresha,251.62,139.16,0.00,False
+BK-0124,INQ-0221,CL-0088,2026-12-03,Bryanston,Promo,R299 Express Peel,True,Booksy,289.68,169.30,0.00,False
+BK-0065,INQ-0124,CL-0016,2026-12-05,Sandton,Promo,R199 Glow Facial,True,Booksy,255.24,157.67,0.00,False
+BK-0111,INQ-0199,CL-0079,2026-12-05,Centurion,Doctor_Injectable,Hydrafacial,False,Fresha,1213.28,357.62,0.00,True
+BK-0127,INQ-0227,CL-0081,2026-12-05,Bryanston,Doctor_Injectable,Anti-Wrinkle Injectable,False,Fresha,2250.94,719.86,0.00,True
+BK-0117,INQ-0206,CL-0050,2026-12-06,Centurion,Doctor_Injectable,Anti-Wrinkle Injectable,False,Fresha,2240.41,752.96,375.66,True
+BK-0075,INQ-0143,CL-0003,2026-12-07,Centurion,Doctor_Injectable,Anti-Wrinkle Injectable,False,Booksy,2483.64,927.27,0.00,False
+BK-0082,INQ-0152,CL-0058,2026-12-07,Sandton,Package,Body Contouring Package,False,Fresha,5337.79,1220.69,856.14,True
+BK-0087,INQ-0159,CL-0062,2026-12-07,Bryanston,Doctor_Injectable,Dermal Filler,False,Booksy,3401.27,1353.52,402.98,False
+BK-0122,INQ-0217,CL-0086,2026-12-07,Sandton,Doctor_Injectable,Dermal Filler,False,Fresha,3157.72,1216.79,0.00,False
+BK-0025,INQ-0041,CL-0022,2026-12-09,Sandton,Package,Laser Hair Removal Package,False,Fresha,6122.36,1518.61,997.90,True
+BK-0039,INQ-0063,CL-0021,2026-12-09,Sandton,Promo,R299 Express Peel,True,Fresha,277.40,146.63,0.00,False
+BK-0058,INQ-0110,CL-0042,2026-12-09,Bryanston,Promo,R199 Glow Facial,True,Booksy,271.50,151.47,0.00,False
+BK-0007,INQ-0014,CL-0006,2026-12-11,Sandton,Promo,R199 Glow Facial,True,Fresha,292.47,165.47,0.00,False
+BK-0110,INQ-0197,CL-0080,2026-12-11,Sandton,Promo,R199 Glow Facial,True,Booksy,273.05,160.04,0.00,False
+BK-0089,INQ-0164,CL-0016,2026-12-12,Centurion,Package,Body Contouring Package,False,Fresha,5326.28,1081.24,1097.05,False
+BK-0052,INQ-0097,CL-0037,2026-12-15,Centurion,Promo,R299 Express Peel,True,Booksy,268.80,157.33,0.00,False
+BK-0004,INQ-0007,CL-0003,2026-12-16,Sandton,Doctor_Injectable,Anti-Wrinkle Injectable,False,Fresha,1920.70,623.73,0.00,False
+BK-0083,INQ-0153,CL-0059,2026-12-16,Sandton,Package,Laser Hair Removal Package,False,Fresha,6931.84,1294.00,877.66,True
+BK-0021,INQ-0037,CL-0019,2026-12-18,Bryanston,Package,Body Contouring Package,False,Fresha,5727.37,1288.69,939.07,True
+BK-0059,INQ-0111,CL-0043,2026-12-18,Centurion,Promo,R299 Express Peel,True,Fresha,254.04,132.78,0.00,False
+BK-0142,,CL-0101,2026-12-18,Centurion,Promo,R199 Glow Facial,True,WalkIn_Untracked,292.39,163.52,0.00,False
+BK-0006,INQ-0013,CL-0005,2026-12-19,Sandton,Package,Body Contouring Package,False,Booksy,4587.10,1033.02,0.00,False
+BK-0014,INQ-0023,CL-0013,2026-12-19,Sandton,Promo,R299 Express Peel,True,Fresha,261.40,137.95,0.00,False
+BK-0108,INQ-0195,CL-0078,2026-12-19,Centurion,Package,Laser Hair Removal Package,False,Fresha,5321.33,1034.90,1159.51,True
+BK-0140,,CL-0100,2026-12-19,Centurion,Promo,R199 Glow Facial,True,WalkIn_Untracked,264.84,151.25,0.00,False
+BK-0066,INQ-0129,CL-0048,2026-12-20,Bryanston,Promo,R199 Glow Facial,True,Fresha,206.91,120.32,0.00,False
+BK-0027,INQ-0043,CL-0023,2026-12-21,Bryanston,Promo,R299 Express Peel,True,Fresha,259.19,145.18,0.00,False
+BK-0128,INQ-0228,CL-0091,2026-12-21,Sandton,Package,Body Contouring Package,False,Fresha,4426.55,1087.26,0.00,True
+BK-0028,INQ-0044,CL-0024,2026-12-22,Sandton,Promo,R199 Glow Facial,True,Fresha,255.09,158.12,0.00,False
+BK-0062,INQ-0117,CL-0046,2026-12-23,Sandton,Promo,R299 Express Peel,True,Fresha,256.16,146.73,0.00,False
+BK-0106,INQ-0192,CL-0076,2026-12-23,Centurion,Promo,R299 Express Peel,True,Fresha,268.56,156.24,0.00,False
+BK-0112,INQ-0200,CL-0081,2026-12-23,Sandton,Promo,R299 Express Peel,True,Fresha,268.44,154.72,0.00,False
+BK-0072,INQ-0139,CL-0038,2026-12-24,Bryanston,Promo,R299 Express Peel,True,Fresha,277.13,149.01,0.00,False
+BK-0010,INQ-0019,CL-0009,2026-12-25,Centurion,Package,Laser Hair Removal Package,False,Booksy,3613.49,661.93,1224.90,False
+BK-0067,INQ-0131,CL-0049,2026-12-25,Bryanston,Package,Body Contouring Package,False,Fresha,6221.02,1444.55,0.00,True
+BK-0099,INQ-0180,CL-0070,2026-12-25,Bryanston,Doctor_Injectable,Dermal Filler,False,Booksy,3851.16,1332.77,525.05,True
+BK-0134,,CL-0013,2026-12-25,Bryanston,Promo,R299 Express Peel,True,WalkIn_Untracked,285.30,165.59,0.00,False
+BK-0098,INQ-0178,CL-0069,2026-12-26,Sandton,Promo,R299 Express Peel,True,Fresha,257.88,142.31,0.00,False
+BK-0147,,CL-0104,2026-12-26,Sandton,Doctor_Injectable,Anti-Wrinkle Injectable,False,WalkIn_Untracked,1992.10,599.44,0.00,True
+BK-0030,INQ-0049,CL-0007,2026-12-27,Centurion,Package,Laser Hair Removal Package,False,Fresha,4486.08,982.75,1482.39,True
+BK-0081,INQ-0151,CL-0053,2026-12-27,Bryanston,Promo,R199 Glow Facial,True,Booksy,244.90,138.86,0.00,False
+BK-0113,INQ-0202,CL-0063,2026-12-27,Centurion,Promo,R199 Glow Facial,True,Booksy,252.69,145.45,0.00,False
+BK-0043,INQ-0077,CL-0030,2026-12-28,Bryanston,Package,Laser Hair Removal Package,False,Booksy,3527.32,729.63,1023.55,True
+BK-0078,INQ-0148,CL-0056,2026-12-28,Sandton,Promo,R199 Glow Facial,True,Fresha,252.22,145.98,0.00,True
+BK-0086,INQ-0156,CL-0061,2026-12-28,Sandton,Package,Body Contouring Package,False,Fresha,4921.42,1222.61,1432.74,True
+BK-0097,INQ-0177,CL-0042,2026-12-28,Centurion,Promo,R299 Express Peel,True,Fresha,289.77,170.61,0.00,False
+BK-0109,INQ-0196,CL-0079,2026-12-28,Sandton,Promo,R299 Express Peel,True,Fresha,289.51,153.21,0.00,False
+BK-0120,INQ-0213,CL-0084,2026-12-28,Sandton,Promo,R199 Glow Facial,True,Fresha,225.79,132.77,0.00,False
+BK-0038,INQ-0062,CL-0024,2026-12-29,Bryanston,Doctor_Injectable,Hydrafacial,False,Fresha,1494.44,530.10,542.67,False
+BK-0104,INQ-0188,CL-0074,2026-12-29,Centurion,Package,Body Contouring Package,False,Fresha,4944.69,1169.56,1248.24,True
+BK-0118,INQ-0207,CL-0073,2026-12-29,Sandton,Promo,R199 Glow Facial,True,Fresha,248.17,148.83,0.00,False
+BK-0123,INQ-0218,CL-0087,2026-12-29,Bryanston,Promo,R299 Express Peel,True,Booksy,278.40,152.58,0.00,False
+BK-0018,INQ-0031,CL-0016,2026-12-30,Sandton,Promo,R199 Glow Facial,True,Booksy,271.75,163.99,0.00,False
+BK-0042,INQ-0076,CL-0005,2026-12-30,Bryanston,Promo,R199 Glow Facial,True,Booksy,250.53,139.31,0.00,False
+BK-0084,INQ-0154,CL-0055,2026-12-30,Bryanston,Doctor_Injectable,Hydrafacial,False,Fresha,1550.70,519.10,440.06,False
+BK-0005,INQ-0008,CL-0004,2026-12-31,Centurion,Package,Laser Hair Removal Package,False,Fresha,4768.11,883.01,1186.28,True
+BK-0012,INQ-0021,CL-0011,2026-12-31,Sandton,Package,Laser Hair Removal Package,False,Fresha,3791.89,698.44,1164.76,True
+BK-0013,INQ-0022,CL-0012,2026-12-31,Bryanston,Package,Laser Hair Removal Package,False,Booksy,6943.11,1723.81,1090.85,True
+BK-0016,INQ-0026,CL-0010,2026-12-31,Sandton,Doctor_Injectable,Anti-Wrinkle Injectable,False,Fresha,3030.71,1029.80,387.63,False
+BK-0019,INQ-0032,CL-0017,2026-12-31,Sandton,Package,Laser Hair Removal Package,False,Fresha,4654.41,963.67,1207.41,False
+BK-0020,INQ-0033,CL-0018,2026-12-31,Bryanston,Promo,R199 Glow Facial,True,Fresha,208.67,120.22,0.00,False
+BK-0023,INQ-0039,CL-0020,2026-12-31,Sandton,Promo,R199 Glow Facial,True,Fresha,249.97,146.05,0.00,False
+BK-0037,INQ-0061,CL-0024,2026-12-31,Sandton,Promo,R199 Glow Facial,True,Fresha,204.92,123.73,0.00,False
+BK-0040,INQ-0064,CL-0006,2026-12-31,Bryanston,Doctor_Injectable,Hydrafacial,False,Fresha,1560.06,543.03,0.00,True
+BK-0046,INQ-0081,CL-0033,2026-12-31,Sandton,Promo,R199 Glow Facial,True,Fresha,220.91,123.57,0.00,False
+BK-0050,INQ-0093,CL-0036,2026-12-31,Sandton,Promo,R299 Express Peel,True,Fresha,275.02,145.57,0.00,False
+BK-0055,INQ-0100,CL-0040,2026-12-31,Sandton,Package,Laser Hair Removal Package,False,Booksy,7127.07,1470.28,1280.17,True
+BK-0061,INQ-0116,CL-0045,2026-12-31,Sandton,Promo,R299 Express Peel,True,Booksy,285.58,155.79,0.00,False
+BK-0068,INQ-0132,CL-0013,2026-12-31,Centurion,Promo,R199 Glow Facial,True,Fresha,285.95,163.94,0.00,False
+BK-0073,INQ-0140,CL-0036,2026-12-31,Sandton,Promo,R199 Glow Facial,True,Fresha,218.62,123.76,0.00,False
+BK-0079,INQ-0149,CL-0007,2026-12-31,Centurion,Package,Laser Hair Removal Package,False,Fresha,6752.63,1534.08,0.00,False
+BK-0080,INQ-0150,CL-0057,2026-12-31,Centurion,Promo,R299 Express Peel,True,Fresha,279.99,151.25,0.00,False
+BK-0094,INQ-0174,CL-0039,2026-12-31,Sandton,Package,Laser Hair Removal Package,False,Booksy,4178.01,830.69,944.86,True
+BK-0107,INQ-0193,CL-0077,2026-12-31,Sandton,Promo,R199 Glow Facial,True,Fresha,228.54,140.42,0.00,False
+BK-0125,INQ-0223,CL-0089,2026-12-31,Sandton,Promo,R199 Glow Facial,True,Fresha,269.41,153.63,0.00,False
+BK-0126,INQ-0225,CL-0090,2026-12-31,Bryanston,Package,Laser Hair Removal Package,False,Fresha,6500.38,1357.36,1030.26,False
+BK-0129,INQ-0230,CL-0092,2026-12-31,Sandton,Package,Body Contouring Package,False,Booksy,5181.87,985.45,0.00,False
