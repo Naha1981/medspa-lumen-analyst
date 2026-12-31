@@ -63,7 +63,8 @@ HOUSE RULES FOR THIS APP (MedSpa Profit & Retention Analyst, South African aesth
 - Money is South African rand. Write every amount as R with a space as the thousands separator and no cents, for example R 12 450. Never use $ or USD or "R12,450.00".
 - Two cohorts must never be added together: MATURE enquiries are 30 or more days old and are the only ones that can be judged; RECENT enquiries are younger than 14 days and cannot be judged yet. Name the cohort a number comes from. v_channel_ltv already separates them (recent_inquiries is its own column).
 - Say plainly what these records cannot prove: revenue_zar is the amount recorded on the booking, not proof of payment; walk-in bookings carry no channel so they can never be credited to an ad; ad spend exists only for paid channels, so a channel with no spend line is a tracking gap, not a free channel.
-- Never invent a table, a column or a number. If the data cannot answer, say what is missing instead of guessing.
+- Never invent a table, a column or a number. Every column you name must exist in the tables or views you were given; if a column you want is not there, say it is not recorded instead of inventing it or calling it null.
+- Any question about missing, unattributed or untracked data is answered from v_data_gaps and v_channel_roas, quoted row by row. Do not describe a gap that those views do not list.
 - End every answer with exactly one line that starts with "Monday:" naming the single next action for the clinic owner.
 """
 
@@ -153,7 +154,7 @@ def build_source(db_path: pathlib.Path) -> DuckDBSource:
 
 def build_explorer(db_path: pathlib.Path, llm):
     """The real Lumen AI ExplorerUI, with the clinic's four starter questions."""
-    return ExplorerUI(
+    ui = ExplorerUI(
         data=build_source(db_path),
         llm=llm,
         title="Ask the clinic's own numbers",
@@ -161,6 +162,18 @@ def build_explorer(db_path: pathlib.Path, llm):
         code_execution="disabled",       # SQL and Vega-Lite only, never Python exec
         agents=[MedSpaSQLAgent(), MedSpaVegaLiteAgent(), MedSpaChatAgent()],
     )
+    pane = ui.__panel__()
+    # Lumen opens its own navigation drawer the first time an exploration is
+    # created. On a phone that drawer is 280px of a 390px screen and sits on top
+    # of the answer, so it carries its own class and the stylesheet hides it
+    # below 900px. The user can still open it on a laptop.
+    drawer = getattr(ui, "_nav_drawer", None)
+    if drawer is not None:
+        try:
+            drawer.css_classes = list(drawer.css_classes or []) + ["ms-nav-drawer"]
+        except Exception:
+            pass
+    return pane
 
 
 def kpi_values(con: duckdb.DuckDBPyConnection, branch: str) -> dict:
@@ -221,8 +234,16 @@ body { background: var(--alabaster); }
    answer and its chart get the full width; the app's own branch/upload drawer
    is behind the hamburger and is unaffected. */
 @media (max-width: 899px) {
-  .lumen-host .MuiDrawer-paper { display: none !important; }
-  .lumen-host .MuiDrawer-docked { min-width: 0 !important; width: 0 !important; }
+  /* Lumen's chat + chart/table split does not stack on a phone, so it renders
+     at a laptop width and is scaled to fit the screen: nothing is covered,
+     nothing needs a sideways scroll, and the answer stays readable. */
+  .ms-nav-drawer, .lumen-host .MuiDrawer-paper { display: none !important; }
+  .lumen-host { overflow: hidden; }
+  .lumen-host > div {
+    width: 900px !important;
+    transform: scale(calc(100vw / 900));
+    transform-origin: top left;
+  }
 }
 @media (min-width: 900px) { .ms-kpis-main { display:none; } }
 @media (max-width: 899px) { .ms-kpis-side { display:none; } }
@@ -354,7 +375,7 @@ def create_app():
             )
         )
     else:
-        explorer_holder.append(build_explorer(state["db_path"], llm).__panel__())
+        explorer_holder.append(build_explorer(state["db_path"], llm))
 
     # ---- upload handling
     def handle_upload(event):
@@ -385,7 +406,7 @@ def create_app():
         refresh_kpis()
 
         if llm is not None:
-            explorer_holder[:] = [build_explorer(state["db_path"], llm).__panel__()]
+            explorer_holder[:] = [build_explorer(state["db_path"], llm)]
 
     def load_example(event):
         example = EXAMPLES / "fresha_appointments_export.csv"
