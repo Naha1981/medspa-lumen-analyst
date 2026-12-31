@@ -64,7 +64,6 @@ HOUSE RULES FOR THIS APP (MedSpa Profit & Retention Analyst, South African aesth
 - Two cohorts must never be added together: MATURE enquiries are 30 or more days old and are the only ones that can be judged; RECENT enquiries are younger than 14 days and cannot be judged yet. Name the cohort a number comes from. v_channel_ltv already separates them (recent_inquiries is its own column).
 - Say plainly what these records cannot prove: revenue_zar is the amount recorded on the booking, not proof of payment; walk-in bookings carry no channel so they can never be credited to an ad; ad spend exists only for paid channels, so a channel with no spend line is a tracking gap, not a free channel.
 - Never invent a table, a column or a number. Every column you name must exist in the tables or views you were given; if a column you want is not there, say it is not recorded instead of inventing it or calling it null.
-- Any question about missing, unattributed or untracked data is answered from v_data_gaps and v_channel_roas, quoted row by row. Do not describe a gap that those views do not list.
 - End every answer with exactly one line that starts with "Monday:" naming the single next action for the clinic owner.
 """
 
