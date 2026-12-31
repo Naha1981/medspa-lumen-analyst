@@ -23,6 +23,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 import shutil
 import tempfile
 
@@ -30,11 +31,14 @@ import duckdb
 import pandas as pd
 import panel as pn
 import panel_material_ui as pmui
+import param
+from panel.custom import JSComponent
 
 from lumen.ai import ExplorerUI
 from lumen.ai.agents import ChatAgent, SQLAgent, VegaLiteAgent
 from lumen.ai.llm import Groq, OpenRouter
 from lumen.sources.duckdb import DuckDBSource
+from panel_splitjs import Split
 
 from db.init_duckdb import DEFAULT_DATA_DIR, TABLES, build_database
 from etl.column_mapper import ALIASES, map_dataframe, read_table
@@ -89,11 +93,109 @@ ANSWERING "WHAT IS MISSING OR UNATTRIBUTED" QUESTIONS:
 - If v_data_gaps lists no gap for what was asked, say plainly that the records do not show that gap, and name what they do show.
 """
 
+# Any word the model writes with an underscore in it is a table, view or column
+# name. If one of those is not in the schema below, the model made it up, and the
+# answer is replaced with the one the app reads straight from the views.
+IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+")
+
+
+def invented_names(text: str, allowed: set[str]) -> list[str]:
+    """Table, view or column names in ``text`` that do not exist in the schema."""
+    found = {match for match in IDENTIFIER.findall(text or "")}
+    return sorted(name for name in found if name.lower() not in allowed)
+
 
 class MedSpaChatAgent(ChatAgent):
-    """Narrative agent: same house rules, one Monday action at the end."""
+    """
+    Narrative agent with a guard.
 
-    template_overrides = {"main": {"instructions": HOUSE_RULES}}
+    The model may phrase the answer, but it may not name a column that does not
+    exist. The prompt carries the real schema; if the model still writes a name
+    that is not in it, the streamed answer is swapped for the deterministic one
+    the app renders from v_data_gaps, so an invented column can never reach the
+    screen.
+    """
+
+    template_overrides = {"main": {"instructions": HOUSE_RULES + GAP_RULES}}
+
+    allowed_names: set[str] = set()
+    fallback_answer: str = ""
+
+    async def respond(self, messages, context, step_title=None):
+        interface = self.interface
+        # Buffer the answer instead of streaming it, so an invented column name
+        # is caught before anything is painted.
+        self.interface = None
+        try:
+            message = await super().respond(messages, context, step_title)
+        finally:
+            self.interface = interface
+        objects, outputs = message
+        text = outputs.get("chat") or ""
+        bad = invented_names(text, self.allowed_names)
+        if bad:
+            text = self.fallback_answer or text
+            outputs["chat"] = text
+        if interface is not None:
+            width = getattr(self, "_max_width", None)
+            shown = interface.send(text, user=self.user, **({"max_width": width} if width else {}))
+            objects = [shown]
+        elif objects:
+            objects[0].object = text
+        return objects, outputs
+
+
+class ViewportProbe(JSComponent):
+    """
+    Report the browser's inner width to Python.
+
+    Lumen's explorer is a horizontal split built inside a shadow root, so a
+    stylesheet cannot restyle it into a stacked phone layout. The width is read
+    here instead, before the explorer is built, and the app then builds a
+    vertical split for a phone. Nothing is guessed from the user agent.
+    """
+
+    width = param.Integer(default=0, doc="Browser window inner width in CSS pixels.")
+
+    _esm = """
+export function render({ model, el }) {
+  el.style.display = "none";
+  const report = () => { model.width = window.innerWidth; };
+  report();
+  window.addEventListener("resize", () => report());
+}
+"""
+
+
+class MedSpaExplorer(ExplorerUI):
+    """
+    Lumen's explorer, with the chat/output split built the way this screen needs it.
+
+    Lumen builds a horizontal split (chat beside the table) inside a shadow root,
+    which a stylesheet cannot restyle. On a phone that leaves the answer in a
+    sliver of a column, so for a narrow screen the same two panes are built as a
+    vertical split: the answer full width, the SQL and table underneath it.
+    """
+
+    narrow = param.Boolean(default=False, doc="Build the split vertically for a phone.")
+
+    def _render_main(self):
+        main = super()._render_main()
+        if self.narrow:
+            self._split = Split(
+                self.interface,
+                self._output,
+                orientation="vertical",
+                collapsed=None,
+                expanded_sizes=(58, 42),
+                collapse_threshold=15,
+                show_buttons=True,
+                # A vertical split needs a height to divide; on a phone the page
+                # scrolls, with the answer on top and the table beneath it.
+                height=1080,
+                sizing_mode="stretch_width",
+            )
+        return main
 
 
 # --------------------------------------------------------------------------- #
@@ -267,21 +369,114 @@ def data_gap_context(db_path: pathlib.Path) -> dict:
     }
 
 
-def build_explorer(db_path: pathlib.Path, llm):
-    """The real Lumen AI ExplorerUI, with the clinic's four starter questions."""
-    ui = ExplorerUI(
+def schema_text(db_path: pathlib.Path) -> tuple[str, set[str]]:
+    """
+    The exact tables, views and columns, read from the database itself.
+
+    This is handed to the agents in their prompt so the model is copying real
+    names instead of guessing at them, and it is the allow-list the guard in
+    MedSpaChatAgent checks an answer against.
+    """
+    # Same configuration as the session connection (read-write): DuckDB refuses
+    # two connections to one file that disagree on read-only.
+    con = duckdb.connect(str(db_path))
+    try:
+        rows = con.execute("""
+            SELECT table_name, column_name
+            FROM information_schema.columns
+            WHERE table_schema = 'main'
+            ORDER BY table_name, ordinal_position
+        """).fetchall()
+    finally:
+        con.close()
+    columns: dict[str, list[str]] = {}
+    allowed: set[str] = set()
+    for table, column in rows:
+        columns.setdefault(table, []).append(column)
+        allowed.add(table.lower())
+        allowed.add(column.lower())
+    lines = "\n".join(f"- {table}({', '.join(cols)})" for table, cols in sorted(columns.items()))
+    return (
+        "\nTHE ONLY TABLES, VIEWS AND COLUMNS THAT EXIST "
+        "(copy these names exactly; a name not on this list does not exist):\n" + lines,
+        allowed,
+    )
+
+
+def gaps_markdown(db_path: pathlib.Path) -> str:
+    """
+    The gap answer as plain Markdown, read straight from the views.
+
+    Used when a model writes a column that does not exist: the app answers
+    itself rather than showing the clinic owner an invented field.
+    """
+    con = duckdb.connect(str(db_path))
+    try:
+        gaps = con.execute("SELECT gap, records, value_zar FROM v_data_gaps").fetchall()
+        tiktok = con.execute("""
+            SELECT ROUND(SUM(ad_spend_zar), 2), ROUND(SUM(gross_margin_zar), 2),
+                   ROUND(SUM(margin_after_spend_zar), 2)
+            FROM v_channel_roas WHERE channel = 'TikTok'
+        """).fetchone()
+        untracked = con.execute("""
+            SELECT branch, COUNT(*) FROM v_untracked_bookings GROUP BY branch ORDER BY 2 DESC
+        """).fetchall()
+    finally:
+        con.close()
+    spend, margin, after = tiktok
+    verdict = "spending more than the margin it returns" if after < 0 else "returning more margin than it spends"
+    rows = "\n".join(
+        f"| {gap} | {records} | {zar(value) if value else '—'} |" for gap, records, value in gaps
+    )
+    untracked_text = ", ".join(f"{branch} {count}" for branch, count in untracked)
+    return (
+        "**What these records cannot prove** — read directly from `v_data_gaps` and "
+        "`v_channel_roas`, not written by a model.\n\n"
+        "| Gap | Records | Value |\n|---|---|---|\n" + rows + "\n\n"
+        f"On TikTok over the mature window: spend {zar(spend)}, margin {zar(margin)}, "
+        f"after spend {zar(after)}. TikTok is {verdict}.\n\n"
+        f"Bookings with no channel attached, so they can never be credited to an ad: "
+        f"{untracked_text}.\n\n"
+        "A channel with no spend line is a tracking gap, not a free channel, so no channel "
+        "can be judged until those unattributed bookings are traced.\n\n"
+        "Monday: pull the appointment notes for the unattributed bookings and tag the channel "
+        "on each one, before moving a rand of TikTok budget."
+    )
+
+
+def build_explorer(db_path: pathlib.Path, llm, narrow: bool = False):
+    """
+    The real Lumen AI ExplorerUI, with the clinic's four starter questions.
+
+    ``narrow`` builds the chat/output split as a vertical one, so on a phone the
+    answer runs full width with the SQL and table beneath it instead of in a
+    forty-pixel column beside them.
+    """
+    schema, allowed = schema_text(db_path)
+    fallback = gaps_markdown(db_path)
+
+    class ClinicSQLAgent(MedSpaSQLAgent):
+        template_overrides = {"main": {"instructions": HOUSE_RULES + schema}}
+
+    class ClinicVegaLiteAgent(MedSpaVegaLiteAgent):
+        template_overrides = {"main": {"instructions": HOUSE_RULES + schema}}
+
+    class ClinicChatAgent(MedSpaChatAgent):
+        template_overrides = {"main": {"instructions": HOUSE_RULES + GAP_RULES + schema}}
+        allowed_names = allowed
+        fallback_answer = fallback
+
+    explorer_class = MedSpaExplorer
+    ui = explorer_class(
         data=build_source(db_path),
         llm=llm,
         title="Ask the clinic's own numbers",
         suggestions=SUGGESTIONS,
         code_execution="disabled",       # SQL and Vega-Lite only, never Python exec
-        agents=[MedSpaSQLAgent(), MedSpaVegaLiteAgent(), MedSpaChatAgent()],
+        agents=[ClinicSQLAgent(), ClinicVegaLiteAgent(), ClinicChatAgent()],
+        narrow=narrow,
     )
     pane = ui.__panel__()
-    # Lumen opens its own navigation drawer the first time an exploration is
-    # created. On a phone that drawer is 280px of a 390px screen and sits on top
-    # of the answer, so it carries its own class and the stylesheet hides it
-    # below 900px. The user can still open it on a laptop.
     drawer = getattr(ui, "_nav_drawer", None)
     if drawer is not None:
         try:
@@ -465,6 +660,7 @@ def create_app():
         "provenance": {table: ("SAMPLE DATA" if True else "") for table in TABLES},
         "uploads": {},
         "filename": None,
+        "narrow": False,
     }
 
     llm = build_llm()
@@ -517,20 +713,52 @@ def create_app():
         )
 
     # ---- the Lumen app
+    # The explorer is built once the browser has told us how wide the screen is:
+    # a phone gets the vertical split, everything else the normal side-by-side
+    # one. A stylesheet cannot do this, because Lumen's split lives in a shadow
+    # root, so the layout is chosen here on the server instead.
+    probe = ViewportProbe()
     explorer_holder = pn.Column(sizing_mode="stretch_width", css_classes=["lumen-host"])
-    if llm is None:
-        explorer_holder.append(
-            pmui.Alert(
-                object=(
-                    "No model key is configured, so the plain-English questions are off. "
-                    "The dashboard, the views and the CSV upload still work. "
-                    "Set GROQ_API_KEY (free tier) and restart to switch the questions back on."
-                ),
-                severity="warning", sizing_mode="stretch_width",
-            )
-        )
-    else:
-        explorer_holder.append(build_explorer(state["db_path"], llm))
+    built = {"done": False}
+
+    def build_ui(width: int) -> None:
+        if built["done"]:
+            return
+        built["done"] = True
+        narrow = 0 < width < 900
+        state["narrow"] = narrow
+        if narrow:
+            explorer_holder.css_classes = ["lumen-host", "lumen-host-narrow"]
+        if llm is None:
+            explorer_holder[:] = [
+                pmui.Alert(
+                    object=(
+                        "No model key is configured, so the plain-English questions are off. "
+                        "The dashboard, the views and the CSV upload still work. "
+                        "Set GROQ_API_KEY (free tier) and restart to switch the questions back on."
+                    ),
+                    severity="warning", sizing_mode="stretch_width",
+                )
+            ]
+        else:
+            explorer_holder[:] = [build_explorer(state["db_path"], llm, narrow=narrow)]
+
+    def on_width(event) -> None:
+        if event.new:
+            build_ui(int(event.new))
+
+    probe.param.watch(on_width, "width")
+    explorer_holder[:] = [
+        pn.pane.HTML('<div class="ms-note">Loading the analyst…</div>', sizing_mode="stretch_width")
+    ]
+
+    def build_if_probe_silent() -> None:
+        # If the width never arrives (scripts blocked), build the desktop layout
+        # rather than leaving a spinner on the page for ever.
+        if not built["done"]:
+            build_ui(1280)
+
+    pn.state.onload(lambda: pn.state.add_periodic_callback(build_if_probe_silent, 4000, count=1))
 
     # ---- upload handling
     def handle_upload(event):
@@ -560,8 +788,8 @@ def create_app():
         refresh_provenance()
         refresh_kpis()
 
-        if llm is not None:
-            explorer_holder[:] = [build_explorer(state["db_path"], llm)]
+        if llm is not None and built["done"]:
+            explorer_holder[:] = [build_explorer(state["db_path"], llm, narrow=state["narrow"])]
 
     def load_example(event):
         example = EXAMPLES / "fresha_appointments_export.csv"
@@ -612,6 +840,7 @@ def create_app():
 
     main = [
         pn.pane.HTML(KPI_CSS, sizing_mode="stretch_width"),
+        probe,
         header_pane,
         kpi_main,
         explorer_holder,
