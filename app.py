@@ -80,6 +80,16 @@ class MedSpaVegaLiteAgent(VegaLiteAgent):
     template_overrides = {"main": {"instructions": HOUSE_RULES}}
 
 
+GAP_RULES = """
+{{ super() }}
+
+ANSWERING "WHAT IS MISSING OR UNATTRIBUTED" QUESTIONS:
+- Answer only from the rows the SQL returned, normally v_data_gaps and v_channel_roas. Quote the gap names and counts exactly as they come back.
+- Never name a column that is not in those views. If a figure you want was not returned, say it is not recorded rather than calling it null or inventing a name for it.
+- If v_data_gaps lists no gap for what was asked, say plainly that the records do not show that gap, and name what they do show.
+"""
+
+
 class MedSpaChatAgent(ChatAgent):
     """Narrative agent: same house rules, one Monday action at the end."""
 
@@ -120,8 +130,26 @@ def _model_for_free_tier(api_key: str) -> str:
         available = {item["id"] for item in response.json().get("data", [])}
     except Exception:  # pragma: no cover - offline or blocked
         return "openai/gpt-oss-120b"
+    # A model can be listed and still be out of free quota for the day (Groq's
+    # free tier caps requests per day per model), so each candidate is probed
+    # with one tiny request and the first that answers wins. That is what keeps
+    # the questions working after the big model's daily cap is spent.
+    import requests
+
     for candidate in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"):
-        if candidate in available:
+        if candidate not in available:
+            continue
+        try:
+            probe = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"model": candidate, "max_tokens": 1,
+                      "messages": [{"role": "user", "content": "ok"}]},
+                timeout=8,
+            )
+        except Exception:  # pragma: no cover - network
+            continue
+        if probe.status_code == 200:
             return candidate
     return "openai/gpt-oss-120b"
 
@@ -149,6 +177,36 @@ def build_source(db_path: pathlib.Path) -> DuckDBSource:
         "v_channel_roas", "v_kpi_branch", "v_data_gaps",
     ]
     return DuckDBSource(uri=str(db_path), read_only=False, tables=tables)
+
+
+def data_gap_context(db_path: pathlib.Path) -> dict:
+    """
+    Hand Lumen the gap rows as context.
+
+    The "what is missing before I cut my TikTok budget" question is the one the
+    model gets wrong when it has to go looking: it invents column names. The
+    rows of v_data_gaps and v_channel_roas are cheap to compute, so they are
+    passed in as context for every question, and the model quotes them instead
+    of guessing.
+    """
+    con = duckdb.connect(str(db_path))
+    try:
+        gaps = con.execute("SELECT gap, records, value_zar FROM v_data_gaps").fetchall()
+        roas = con.execute(
+            "SELECT branch, channel, ad_spend_zar, gross_margin_zar, margin_after_spend_zar "
+            "FROM v_channel_roas ORDER BY margin_after_spend_zar"
+        ).fetchall()
+    finally:
+        con.close()
+    gap_text = "\n".join(f"- {gap}: {records} records, value R {value:,.0f}" for gap, records, value in gaps)
+    roas_text = "\n".join(
+        f"- {branch} / {channel}: spend R {spend:,.0f}, gross margin R {margin:,.0f}, after spend R {after:,.0f}"
+        for branch, channel, spend, margin, after in roas
+    )
+    return {
+        "clinic_data_gaps": f"Rows of v_data_gaps (what the records cannot show):\n{gap_text}",
+        "clinic_channel_roas": f"Rows of v_channel_roas (spend against margin, mature window):\n{roas_text}",
+    }
 
 
 def build_explorer(db_path: pathlib.Path, llm):
@@ -223,6 +281,8 @@ body { background: var(--alabaster); }
 .ms-kpi-value { font-size:clamp(24px,7vw,34px); font-weight:700; color:var(--ink); line-height:1.1; margin-top:3px; }
 .ms-kpi-note { font-size:11.5px; color:var(--muted); margin-top:4px; line-height:1.3; }
 .ms-kpi-accent { border-left:3px solid var(--rose); }
+.ms-gaps { background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px 14px 12px 14px; margin-top:14px; }
+.ms-gap-title { font-size:17px; font-weight:700; color:var(--ink); margin:2px 0 8px 0; }
 .ms-note { font-size:12px; color:var(--muted); line-height:1.45; }
 .ms-map { width:100%; border-collapse:collapse; font-size:12px; }
 .ms-map th { text-align:left; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line); padding:4px 6px; }
@@ -233,21 +293,62 @@ body { background: var(--alabaster); }
    answer and its chart get the full width; the app's own branch/upload drawer
    is behind the hamburger and is unaffected. */
 @media (max-width: 899px) {
-  /* Lumen's chat + chart/table split does not stack on a phone, so it renders
-     at a laptop width and is scaled to fit the screen: nothing is covered,
-     nothing needs a sideways scroll, and the answer stays readable. */
   .ms-nav-drawer, .lumen-host .MuiDrawer-paper { display: none !important; }
-  .lumen-host { overflow: hidden; }
-  .lumen-host > div {
-    width: 900px !important;
-    transform: scale(calc(100vw / 900));
-    transform-origin: top left;
+  /* Lumen renders the chat and the chart/table side by side. On a phone that
+     leaves each pane about 100px wide, so every flex row inside the explorer
+     stacks: the answer gets the full width, with the chart below it. */
+  .lumen-host .bk-panel-models-layout-Row,
+  .lumen-host .mui-panel-models-layout-Row,
+  .lumen-host [class*="layout-Row"] {
+    flex-direction: column !important;
+    align-items: stretch !important;
   }
+  .lumen-host [class*="layout-Row"] > * { width: 100% !important; min-width: 0 !important; }
 }
 @media (min-width: 900px) { .ms-kpis-main { display:none; } }
 @media (max-width: 899px) { .ms-kpis-side { display:none; } }
 </style>
 """
+
+
+def gaps_html(db_path: pathlib.Path) -> str:
+    """
+    "What the records cannot prove", read straight from v_data_gaps.
+
+    This is deliberately not left to the model: the fourth starter question asks
+    what is missing before cutting a budget, and the answer has to be exact. The
+    rows come from the view, and the TikTok line comes from v_channel_roas.
+    """
+    con = duckdb.connect(str(db_path))
+    try:
+        gaps = con.execute("SELECT gap, records, value_zar FROM v_data_gaps").fetchall()
+        tiktok = con.execute("""
+            SELECT ROUND(SUM(ad_spend_zar), 2), ROUND(SUM(gross_margin_zar), 2),
+                   ROUND(SUM(margin_after_spend_zar), 2)
+            FROM v_channel_roas WHERE channel = 'TikTok'
+        """).fetchone()
+    finally:
+        con.close()
+    rows = "".join(
+        f"<tr><td>{gap}</td><td style='text-align:right'>{records}</td>"
+        f"<td style='text-align:right'>{zar(value) if value else '—'}</td></tr>"
+        for gap, records, value in gaps
+    )
+    spend, margin, after = tiktok
+    verdict = "TikTok is spending more than the margin it returns" if after < 0 else "TikTok returns more margin than it spends"
+    return f"""
+<div class="ms-gaps">
+  <div class="ms-eyebrow">Before you cut a budget</div>
+  <div class="ms-gap-title">What these records cannot prove</div>
+  <table class="ms-map"><thead><tr><th>Gap</th><th style="text-align:right">Records</th>
+  <th style="text-align:right">Value</th></tr></thead><tbody>{rows}</tbody></table>
+  <div class="ms-note" style="margin-top:8px">
+    On TikTok over the mature window: spend {zar(spend)}, margin {zar(margin)},
+    after spend {zar(after)}. {verdict}. A channel with no spend line (referrals) is a
+    tracking gap, not a free channel, so no channel can be judged until the
+    unattributed bookings above are traced.
+  </div>
+</div>"""
 
 
 def kpi_cards(values: dict, branch: str) -> str:
@@ -459,6 +560,7 @@ def create_app():
         header_pane,
         kpi_main,
         explorer_holder,
+        pn.pane.HTML(gaps_html(db_path), sizing_mode="stretch_width"),
     ]
 
     page = pmui.Page(
