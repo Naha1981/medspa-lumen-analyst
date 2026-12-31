@@ -61,11 +61,23 @@ retail minus consumables, not profit. Ad spend exists only for paid channels: a
 channel with no spend line is a tracking gap, not a free channel. The bundled
 data is synthetic and labelled SAMPLE DATA on every screen.
 
-## Model provider
+## Model providers (a chain, so the app never runs dry)
 
-Groq free tier. The app picks `openai/gpt-oss-120b` when the key can see it and
-falls back to `openai/gpt-oss-20b`, then `llama-3.3-70b-versatile`, so a free-tier
-model change does not take the questions down. `GROQ_MODEL` pins a model.
+1. **Groq free tier** - `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`, then
+   `qwen/qwen3.8-27b`. `GROQ_MODEL` pins one.
+2. **OpenRouter free models** - only reached when every Groq model is out of
+   quota. The model is probed at start-up (`~recursive/flint-latest:free`, then
+   `z-ai/glm-latest:free`), because OpenRouter's free list changes weekly.
+   `OPENROUTER_MODEL` pins one.
+
+Each provider is probed with a single tiny request at start-up and the first one
+that answers serves the session, so a spent daily cap degrades to the next
+provider instead of an empty screen. Keys come from his vault as
+`GROQ_API_KEY` and `OPENROUTER_API_KEY`; nothing signs up for anything.
+
+**Which model produced the screenshots in this repo:** `openai/gpt-oss-120b`
+(the four starter-question shots), except the phone-width question 1, which was
+`openai/gpt-oss-20b` after the big model's daily cap was spent.
 
 ## Tests
 
