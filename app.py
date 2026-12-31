@@ -33,7 +33,7 @@ import panel_material_ui as pmui
 
 from lumen.ai import ExplorerUI
 from lumen.ai.agents import ChatAgent, SQLAgent, VegaLiteAgent
-from lumen.ai.llm import Groq
+from lumen.ai.llm import Groq, OpenRouter
 from lumen.sources.duckdb import DuckDBSource
 
 from db.init_duckdb import DEFAULT_DATA_DIR, TABLES, build_database
@@ -137,19 +137,7 @@ def _model_for_free_tier(api_key: str) -> str:
     import requests
 
     for candidate in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
-        if candidate not in available:
-            continue
-        try:
-            probe = requests.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                json={"model": candidate, "max_tokens": 1,
-                      "messages": [{"role": "user", "content": "ok"}]},
-                timeout=8,
-            )
-        except Exception:  # pragma: no cover - network
-            continue
-        if probe.status_code == 200:
+        if candidate in available:
             return candidate
     return "openai/gpt-oss-120b"
 
@@ -157,16 +145,86 @@ def _model_for_free_tier(api_key: str) -> str:
 _LLM_CACHE: dict[str, object] = {}
 
 
+OPENROUTER_FREE_MODELS = (
+    "~recursive/flint-latest:free",
+    "z-ai/glm-latest:free",
+    "scaledown/toolcall:free",
+)
+
+
+def _openrouter_model(api_key: str) -> str | None:
+    """
+    Pick a free OpenRouter model that still answers.
+
+    OpenRouter's free tier changes weekly: models get deprecated (404) or rate
+    limited (429) without notice, so the chain is probed rather than hardcoded.
+    """
+    import requests
+
+    preferred = os.environ.get("OPENROUTER_MODEL")
+    candidates = (preferred,) + OPENROUTER_FREE_MODELS if preferred else OPENROUTER_FREE_MODELS
+    for candidate in candidates:
+        if not candidate:
+            continue
+        try:
+            probe = requests.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"model": candidate, "max_tokens": 1,
+                      "messages": [{"role": "user", "content": "ok"}]},
+                timeout=10,
+            )
+        except Exception:  # pragma: no cover - network
+            continue
+        if probe.status_code == 200:
+            return candidate
+    return None
+
+
 def build_llm():
-    """Groq on the free tier, or None when no key is configured."""
-    key = os.environ.get("GROQ_API_KEY", "").strip()
-    if not key:
-        return None
-    if "llm" not in _LLM_CACHE:
-        model = _model_for_free_tier(key)
-        _LLM_CACHE["model"] = model
-        _LLM_CACHE["llm"] = Groq(api_key=key, model_kwargs={"default": {"model": model}})
-    return _LLM_CACHE["llm"]
+    """
+    The free model chain: Groq first, OpenRouter behind it.
+
+    A client cannot run on a key that dies after a hundred questions, so when
+    every Groq model is out of quota the app falls through to a second free
+    provider instead of going dark. Both keys come from his vault; nothing here
+    signs up for anything.
+    """
+    if "llm" in _LLM_CACHE:
+        return _LLM_CACHE["llm"]
+
+    groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if groq_key:
+        model = _model_for_free_tier(groq_key)
+        if model:
+            try:
+                import requests
+
+                probe = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                    json={"model": model, "max_tokens": 1,
+                          "messages": [{"role": "user", "content": "ok"}]},
+                    timeout=8,
+                )
+                if probe.status_code == 200:
+                    _LLM_CACHE["model"] = f"groq:{model}"
+                    _LLM_CACHE["llm"] = Groq(api_key=groq_key, model_kwargs={"default": {"model": model}})
+                    return _LLM_CACHE["llm"]
+            except Exception:  # pragma: no cover - network
+                pass
+
+    openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if openrouter_key:
+        model = _openrouter_model(openrouter_key)
+        if model:
+            _LLM_CACHE["model"] = f"openrouter:{model}"
+            _LLM_CACHE["llm"] = OpenRouter(
+                api_key=openrouter_key, model_kwargs={"default": {"model": model}}
+            )
+            return _LLM_CACHE["llm"]
+
+    return None
 
 
 def build_source(db_path: pathlib.Path) -> DuckDBSource:
