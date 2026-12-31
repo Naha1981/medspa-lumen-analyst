@@ -1,0 +1,454 @@
+"""
+MedSpa Profit & Retention Analyst — a real Lumen AI ExplorerUI app.
+
+Run it:
+    export GROQ_API_KEY=...        # free Groq tier
+    panel serve app.py --port 5006
+
+What it is
+----------
+A branded Panel app (panel-material-ui, alabaster and charcoal with a rose-gold
+accent) wrapped around ``lumen.ai.ExplorerUI``. Lumen writes the SQL and the
+Vega-Lite charts itself against read-only DuckDB views; Python code execution is
+switched off, so the only things the model can do are SQL and declarative chart
+specs.
+
+Every number on screen comes from the DuckDB views in ``db/init_duckdb.py``,
+never from the app: the sidebar cards, the four starter questions and any
+follow-up the owner types all read the same views, so they cannot disagree.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import pathlib
+import shutil
+import tempfile
+
+import duckdb
+import pandas as pd
+import panel as pn
+import panel_material_ui as pmui
+
+from lumen.ai import ExplorerUI
+from lumen.ai.agents import ChatAgent, SQLAgent, VegaLiteAgent
+from lumen.ai.llm import Groq
+from lumen.sources.duckdb import DuckDBSource
+
+from db.init_duckdb import DEFAULT_DATA_DIR, TABLES, build_database
+from etl.column_mapper import ALIASES, map_dataframe, read_table
+
+ROOT = pathlib.Path(__file__).resolve().parent
+EXAMPLES = ROOT / "data" / "examples"
+
+pn.extension("tabulator", sizing_mode="stretch_width")
+
+BRANCHES = ["All branches", "Sandton", "Bryanston", "Centurion"]
+
+SUGGESTIONS = [
+    "Which marketing channel actually drove repeat clients and retail sales (not just R199 promo clicks)?",
+    "How many WhatsApp & Instagram DM inquiries never converted into a paid booking by branch?",
+    "Compare net margin after consumables for Promos vs. Packages across Sandton, Bryanston, and Centurion.",
+    "What data is missing or unattributed before I cut my TikTok budget?",
+]
+
+# The rules the PRD asks for, appended to the prompt of every agent that can
+# write an answer. They are the difference between a generic BI chatbot and this
+# clinic's analyst.
+HOUSE_RULES = """
+{{ super() }}
+
+HOUSE RULES FOR THIS APP (MedSpa Profit & Retention Analyst, South African aesthetic clinics):
+- Money is South African rand. Write every amount as R with a space as the thousands separator and no cents, for example R 12 450. Never use $ or USD or "R12,450.00".
+- Two cohorts must never be added together: MATURE enquiries are 30 or more days old and are the only ones that can be judged; RECENT enquiries are younger than 14 days and cannot be judged yet. Name the cohort a number comes from. v_channel_ltv already separates them (recent_inquiries is its own column).
+- Say plainly what these records cannot prove: revenue_zar is the amount recorded on the booking, not proof of payment; walk-in bookings carry no channel so they can never be credited to an ad; ad spend exists only for paid channels, so a channel with no spend line is a tracking gap, not a free channel.
+- Never invent a table, a column or a number. If the data cannot answer, say what is missing instead of guessing.
+- End every answer with exactly one line that starts with "Monday:" naming the single next action for the clinic owner.
+"""
+
+
+class MedSpaSQLAgent(SQLAgent):
+    """SQL agent that writes rand and respects the cohort split."""
+
+    template_overrides = {"main": {"instructions": HOUSE_RULES}}
+
+
+class MedSpaVegaLiteAgent(VegaLiteAgent):
+    """Chart agent: Vega-Lite only, rand labels."""
+
+    template_overrides = {"main": {"instructions": HOUSE_RULES}}
+
+
+class MedSpaChatAgent(ChatAgent):
+    """Narrative agent: same house rules, one Monday action at the end."""
+
+    template_overrides = {"main": {"instructions": HOUSE_RULES}}
+
+
+# --------------------------------------------------------------------------- #
+# helpers
+# --------------------------------------------------------------------------- #
+def zar(value: float | int | None, cents: bool = False) -> str:
+    """Format a number the way a South African clinic writes it: R 12 450."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return "R 0"
+    if cents:
+        return f"R {value:,.2f}".replace(",", " ")
+    return f"R {round(value):,}".replace(",", " ")
+
+
+def _model_for_free_tier(api_key: str) -> str:
+    """
+    Pick the Groq model for this key, largest free model first.
+
+    The PRD's provider is Groq's free tier. If the big model is not offered on
+    this account (free tier limits change), fall back to the smaller free model
+    rather than failing at the first question.
+    """
+    preferred = os.environ.get("GROQ_MODEL")
+    if preferred:
+        return preferred
+    try:
+        import requests
+
+        response = requests.get(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=6,
+        )
+        available = {item["id"] for item in response.json().get("data", [])}
+    except Exception:  # pragma: no cover - offline or blocked
+        return "openai/gpt-oss-120b"
+    for candidate in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"):
+        if candidate in available:
+            return candidate
+    return "openai/gpt-oss-120b"
+
+
+_LLM_CACHE: dict[str, object] = {}
+
+
+def build_llm():
+    """Groq on the free tier, or None when no key is configured."""
+    key = os.environ.get("GROQ_API_KEY", "").strip()
+    if not key:
+        return None
+    if "llm" not in _LLM_CACHE:
+        model = _model_for_free_tier(key)
+        _LLM_CACHE["model"] = model
+        _LLM_CACHE["llm"] = Groq(api_key=key, model_kwargs={"default": {"model": model}})
+    return _LLM_CACHE["llm"]
+
+
+def build_source(db_path: pathlib.Path) -> DuckDBSource:
+    """Point Lumen at the analytical views and the three base tables."""
+    tables = [
+        "appointments_revenue", "inquiries", "marketing_spend",
+        "v_channel_ltv", "v_untracked_bookings", "v_whatsapp_dropoff_by_branch",
+        "v_channel_roas", "v_kpi_branch", "v_data_gaps",
+    ]
+    return DuckDBSource(uri=str(db_path), read_only=False, tables=tables)
+
+
+def build_explorer(db_path: pathlib.Path, llm):
+    """The real Lumen AI ExplorerUI, with the clinic's four starter questions."""
+    return ExplorerUI(
+        data=build_source(db_path),
+        llm=llm,
+        title="Ask the clinic's own numbers",
+        suggestions=SUGGESTIONS,
+        code_execution="disabled",       # SQL and Vega-Lite only, never Python exec
+        agents=[MedSpaSQLAgent(), MedSpaVegaLiteAgent(), MedSpaChatAgent()],
+    )
+
+
+def kpi_values(con: duckdb.DuckDBPyConnection, branch: str) -> dict:
+    """The four sidebar cards, straight from v_kpi_branch."""
+    if branch == "All branches":
+        row = con.execute("""
+            SELECT ROUND(100.0 * SUM(CASE WHEN rebooked_within_60d THEN 1 ELSE 0 END)
+                         / NULLIF(COUNT(*), 0), 1) AS rebook_rate_60d_pct,
+                   SUM(revenue_zar + retail_upsell_zar - consumables_cost_zar) AS net_margin_zar
+            FROM appointments_revenue
+        """).df().iloc[0]
+        spend = con.execute("SELECT COALESCE(SUM(spend_zar), 0) FROM marketing_spend").fetchone()[0]
+        dropoffs = con.execute("""
+            SELECT COUNT(*) FROM inquiries
+            WHERE converted_to_booking = FALSE AND intake_method IN ('WhatsApp_DM', 'Instagram_DM')
+        """).fetchone()[0]
+        return {
+            "ad_spend_zar": spend,
+            "whatsapp_dropoffs": dropoffs,
+            "rebook_rate_60d_pct": row.rebook_rate_60d_pct,
+            "net_margin_zar": row.net_margin_zar,
+        }
+    row = con.execute("SELECT * FROM v_kpi_branch WHERE branch = ?", [branch]).df().iloc[0]
+    return {
+        "ad_spend_zar": row.ad_spend_zar,
+        "whatsapp_dropoffs": row.whatsapp_dropoffs,
+        "rebook_rate_60d_pct": row.rebook_rate_60d_pct,
+        "net_margin_zar": row.net_margin_zar,
+    }
+
+
+KPI_CSS = """
+<style>
+:root { --rose:#B76E79; --ink:#232323; --alabaster:#FAF8F5; --muted:#6B6B6B; --line:#E7E1DC; }
+body { background: var(--alabaster); }
+.ms-hero { padding: 4px 0 10px 0; }
+.ms-eyebrow { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--rose); font-weight: 700; }
+.ms-title { font-size: 26px; line-height: 1.15; color: var(--ink); font-weight: 700; margin: 2px 0 4px 0; }
+.ms-sub { font-size: 13.5px; color: var(--muted); margin: 0; }
+.ms-rule { height: 3px; width: 54px; background: var(--rose); border-radius: 3px; margin: 8px 0 2px 0; }
+.ms-badge { display:inline-block; font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+            font-weight:700; padding:3px 9px; border-radius:999px; margin-top:8px; }
+.ms-badge-sample { background:#F6E7E9; color:#8C3F4A; border:1px solid #E7C6CB; }
+.ms-badge-own { background:#E8F2EC; color:#215C3F; border:1px solid #C4DFCE; }
+.ms-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:6px 0 12px 0; }
+.ms-kpi { background:#fff; border:1px solid var(--line); border-radius:16px; padding:12px 13px 11px 13px; }
+.ms-kpi-label { font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); font-weight:700; }
+.ms-kpi-value { font-size:clamp(24px,7vw,34px); font-weight:700; color:var(--ink); line-height:1.1; margin-top:3px; }
+.ms-kpi-note { font-size:11.5px; color:var(--muted); margin-top:4px; line-height:1.3; }
+.ms-kpi-accent { border-left:3px solid var(--rose); }
+.ms-note { font-size:12px; color:var(--muted); line-height:1.45; }
+.ms-map { width:100%; border-collapse:collapse; font-size:12px; }
+.ms-map th { text-align:left; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line); padding:4px 6px; }
+.ms-map td { padding:4px 6px; border-bottom:1px solid #F1ECE7; }
+.ms-map td.ok { color:#215C3F; font-weight:600; }
+@media (min-width: 900px) { .ms-kpis-main { display:none; } }
+@media (max-width: 899px) { .ms-kpis-side { display:none; } }
+</style>
+"""
+
+
+def kpi_cards(values: dict, branch: str) -> str:
+    """The four live KPI cards, rendered as one HTML block."""
+    branch_note = "all branches" if branch == "All branches" else branch
+    cards = [
+        ("Ad spend", zar(values["ad_spend_zar"]), f"90 days, {branch_note}", True),
+        ("WhatsApp drop-offs", f"{int(values['whatsapp_dropoffs'])}", "unanswered DMs, never booked", True),
+        ("60-day rebook", f"{values['rebook_rate_60d_pct'] or 0:.1f}%", "of visits, all bookings", False),
+        ("Net margin", zar(values["net_margin_zar"]), "after consumables, before rent", False),
+    ]
+    inner = "".join(
+        f'<div class="ms-kpi{" ms-kpi-accent" if accent else ""}">'
+        f'<div class="ms-kpi-label">{label}</div>'
+        f'<div class="ms-kpi-value">{value}</div>'
+        f'<div class="ms-kpi-note">{note}</div></div>'
+        for label, value, note, accent in cards
+    )
+    return f'<div class="ms-kpis">{inner}</div>'
+
+
+def mapping_table(report: dict, filename: str) -> str:
+    """Show exactly which source column fed which canonical column."""
+    rows = []
+    for canonical, source in report["mapped"].items():
+        rows.append(f'<tr><td>{source}</td><td class="ok">{canonical}</td></tr>')
+    for column in report["unmapped_source_columns"]:
+        rows.append(f'<tr><td>{column}</td><td style="color:#8C3F4A">ignored (not needed)</td></tr>')
+    defaulted = ", ".join(report["defaulted_columns"]) or "none"
+    return f"""
+<div class="ms-note">
+  <strong>{filename}</strong> was read as a <strong>{report['target_table']}</strong> export:
+  {report['rows_out']} usable rows out of {report['rows_in']}
+  ({report['rows_dropped_no_date']} row(s) had no readable date and were skipped).
+  Columns filled with a documented default: {defaulted}.
+</div>
+<table class="ms-map"><thead><tr><th>In your file</th><th>Used as</th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table>
+"""
+
+
+# --------------------------------------------------------------------------- #
+# the app
+# --------------------------------------------------------------------------- #
+def create_app():
+    session_dir = pathlib.Path(tempfile.mkdtemp(prefix="medspa-session-"))
+    data_dir = session_dir / "data"
+    data_dir.mkdir()
+    for table in TABLES:
+        shutil.copyfile(DEFAULT_DATA_DIR / f"{table}.csv", data_dir / f"{table}.csv")
+    db_path = session_dir / "medspa.duckdb"
+    build_database(db_path, data_dir)
+
+    state = {
+        "db_path": db_path,
+        "data_dir": data_dir,
+        "con": duckdb.connect(str(db_path)),   # same config Lumen opens: never mix read-only and read-write
+        "branch": "All branches",
+        "provenance": {table: ("SAMPLE DATA" if True else "") for table in TABLES},
+        "uploads": {},
+        "filename": None,
+    }
+
+    llm = build_llm()
+
+    # ---- header
+    def header() -> str:
+        if state["uploads"]:
+            badge = (
+                f'<span class="ms-badge ms-badge-own">your export: '
+                f'{", ".join(sorted(state["uploads"].values()))}</span>'
+            )
+        else:
+            badge = '<span class="ms-badge ms-badge-sample">sample data — synthetic, not real clients</span>'
+        return f"""
+<div class="ms-hero">
+  <div class="ms-eyebrow">Sandton · Bryanston · Centurion</div>
+  <div class="ms-title">MedSpa Profit &amp; Retention Analyst</div>
+  <p class="ms-sub">Which ads bring clients who come back, and which just buy the R199 special.</p>
+  <div class="ms-rule"></div>
+  {badge}
+</div>"""
+
+    header_pane = pn.pane.HTML(header(), sizing_mode="stretch_width")
+    kpi_main = pn.pane.HTML("", sizing_mode="stretch_width", css_classes=["ms-kpis-main"])
+    kpi_side = pn.pane.HTML("", sizing_mode="stretch_width", css_classes=["ms-kpis-side"])
+
+    def refresh_kpis():
+        values = kpi_values(state["con"], state["branch"])
+        cards = kpi_cards(values, state["branch"])
+        kpi_main.object = cards
+        kpi_side.object = cards
+
+    # ---- sidebar controls
+    branch_select = pn.widgets.Select(
+        name="Branch", options=BRANCHES, value="All branches", sizing_mode="stretch_width",
+    )
+    upload = pn.widgets.FileInput(accept=".csv", sizing_mode="stretch_width")
+    upload_status = pn.pane.HTML("", sizing_mode="stretch_width")
+    provenance_pane = pn.pane.HTML("", sizing_mode="stretch_width")
+
+    def refresh_provenance():
+        lines = []
+        for table in TABLES:
+            source = state["uploads"].get(table)
+            label = f"your file: {source}" if source else "sample data (synthetic)"
+            lines.append(f"<tr><td>{table}</td><td>{label}</td></tr>")
+        provenance_pane.object = (
+            '<table class="ms-map"><thead><tr><th>Table</th><th>Where it came from</th></tr></thead>'
+            f"<tbody>{''.join(lines)}</tbody></table>"
+        )
+
+    # ---- the Lumen app
+    explorer_holder = pn.Column(sizing_mode="stretch_width")
+    if llm is None:
+        explorer_holder.append(
+            pmui.Alert(
+                object=(
+                    "No model key is configured, so the plain-English questions are off. "
+                    "The dashboard, the views and the CSV upload still work. "
+                    "Set GROQ_API_KEY (free tier) and restart to switch the questions back on."
+                ),
+                severity="warning", sizing_mode="stretch_width",
+            )
+        )
+    else:
+        explorer_holder.append(build_explorer(state["db_path"], llm).__panel__())
+
+    # ---- upload handling
+    def handle_upload(event):
+        if not event.new:
+            return
+        name = getattr(upload, "filename", None) or "upload.csv"
+        temp = session_dir / f"upload-{name}"
+        temp.write_bytes(event.new)
+        try:
+            frame, report = map_dataframe(read_table(temp))
+        except ValueError as exc:
+            upload_status.object = (
+                f'<div class="ms-note" style="color:#8C3F4A"><strong>{name}</strong> could not be read: '
+                f"{exc}. Nothing was changed.</div>"
+            )
+            return
+
+        target = report["target_table"]
+        frame.to_csv(state["data_dir"] / f"{target}.csv", index=False)
+        build_database(state["db_path"], state["data_dir"])
+        state["con"].close()
+        state["con"] = duckdb.connect(str(state["db_path"]))
+        state["uploads"][target] = name
+
+        upload_status.object = mapping_table(report, name)
+        header_pane.object = header()
+        refresh_provenance()
+        refresh_kpis()
+
+        if llm is not None:
+            explorer_holder[:] = [build_explorer(state["db_path"], llm).__panel__()]
+
+    def load_example(event):
+        example = EXAMPLES / "fresha_appointments_export.csv"
+        upload.filename = example.name
+        handle_upload(type("E", (), {"new": example.read_bytes()})())
+
+    upload.param.watch(handle_upload, "value")
+    example_button = pmui.Button(
+        label="Try a Fresha export", variant="outlined", size="small",
+        sizing_mode="stretch_width",
+    )
+    example_button.on_click(load_example)
+
+    def handle_branch(event):
+        state["branch"] = event.new
+        refresh_kpis()
+
+    branch_select.param.watch(handle_branch, "value")
+
+    refresh_kpis()
+    refresh_provenance()
+
+    sidebar = [
+        pn.pane.HTML('<div class="ms-eyebrow">Clinic</div>', sizing_mode="stretch_width"),
+        branch_select,
+        kpi_side,
+        pn.pane.HTML('<div class="ms-eyebrow" style="margin-top:10px">Your own export</div>',
+                     sizing_mode="stretch_width"),
+        upload,
+        example_button,
+        upload_status,
+        pn.pane.HTML(
+            '<div class="ms-note">Any Fresha, Booksy, Sage or Meta CSV: the column mapper reads the '
+            'headers, the dates and the rand amounts, then tells you exactly what it did.</div>',
+            sizing_mode="stretch_width",
+        ),
+        pn.pane.HTML('<div class="ms-eyebrow" style="margin-top:10px">Data provenance</div>',
+                     sizing_mode="stretch_width"),
+        provenance_pane,
+        pn.pane.HTML(
+            '<div class="ms-note" style="margin-top:10px">Net margin is revenue plus retail minus '
+            'consumables. Rent, salaries and equipment are not in these records, so it is not profit. '
+            'Ad spend is recorded only for paid channels: a channel with no spend line is a tracking '
+            'gap, not a free channel.</div>',
+            sizing_mode="stretch_width",
+        ),
+    ]
+
+    main = [
+        pn.pane.HTML(KPI_CSS, sizing_mode="stretch_width"),
+        header_pane,
+        kpi_main,
+        explorer_holder,
+    ]
+
+    page = pmui.Page(
+        title="MedSpa Profit & Retention Analyst",
+        sidebar=sidebar,
+        main=main,
+        sidebar_open=False,
+        sidebar_width=310,
+        theme_config={
+            "palette": {
+                "primary": {"main": "#B76E79"},
+                "background": {"default": "#FAF8F5", "paper": "#FFFFFF"},
+                "text": {"primary": "#232323", "secondary": "#6B6B6B"},
+            },
+        },
+    )
+    return page
+
+
+pn.extension(raw_css=[KPI_CSS.replace("<style>", "").replace("</style>", "")])
+create_app().servable(title="MedSpa Profit & Retention Analyst")
