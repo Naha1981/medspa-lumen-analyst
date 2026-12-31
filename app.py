@@ -216,6 +216,14 @@ body { background: var(--alabaster); }
 .ms-map th { text-align:left; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line); padding:4px 6px; }
 .ms-map td { padding:4px 6px; border-bottom:1px solid #F1ECE7; }
 .ms-map td.ok { color:#215C3F; font-weight:600; }
+/* Lumen's own navigation drawer opens after the first answer and, at phone
+   width, takes 280px of a 390px screen. Below 900px we hide that drawer so the
+   answer and its chart get the full width; the app's own branch/upload drawer
+   is behind the hamburger and is unaffected. */
+@media (max-width: 899px) {
+  .lumen-host .MuiDrawer-paper { display: none !important; }
+  .lumen-host .MuiDrawer-docked { min-width: 0 !important; width: 0 !important; }
+}
 @media (min-width: 900px) { .ms-kpis-main { display:none; } }
 @media (max-width: 899px) { .ms-kpis-side { display:none; } }
 </style>
@@ -333,7 +341,7 @@ def create_app():
         )
 
     # ---- the Lumen app
-    explorer_holder = pn.Column(sizing_mode="stretch_width")
+    explorer_holder = pn.Column(sizing_mode="stretch_width", css_classes=["lumen-host"])
     if llm is None:
         explorer_holder.append(
             pmui.Alert(
