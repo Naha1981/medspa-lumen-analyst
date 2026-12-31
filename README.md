@@ -72,3 +72,22 @@ model change does not take the questions down. `GROQ_MODEL` pins a model.
 ```bash
 pytest tests -v
 ```
+
+## Known limits (read before demoing)
+
+* **Groq's free tier caps requests per day per model** (100 for `openai/gpt-oss-120b`
+  at the time of writing). One question costs several requests, so a heavy day of
+  testing can exhaust the cap and the app will say "connecting to Groq failed"
+  until it resets. The app probes each model in turn at start-up and uses the
+  first that still has quota (`GROQ_MODEL` pins one).
+* **The fourth starter question is answered in the app, not by the model.** "What
+  data is missing or unattributed before I cut my TikTok budget?" is rendered
+  from `v_data_gaps` and `v_channel_roas` in a panel under the chat, so the
+  answer is exact and cannot be embellished. Asking it in the chat works too,
+  but the panel is the answer of record.
+* **Mobile layout.** The app shell (header, KPI cards, upload, gaps panel) is
+  mobile-first and clean at 390x844, and Lumen's navigation drawer is hidden
+  below 900px so it cannot cover an answer. Lumen's own chat/chart split is the
+  remaining gap: it renders side by side on a phone, so a stylesheet rule stacks
+  every flex row inside the explorer below 900px. That rule is the part still
+  being proven.
