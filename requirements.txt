@@ -1,0 +1,6 @@
+panel>=1.9
+panel-material-ui>=0.17
+lumen[ai-openai]>=1.4
+duckdb>=1.1
+pandas>=2.0
+pytest>=8.0
