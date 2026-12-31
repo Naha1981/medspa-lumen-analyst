@@ -210,38 +210,44 @@ def zar(value: float | int | None, cents: bool = False) -> str:
     return f"R {round(value):,}".replace(",", " ")
 
 
-def _model_for_free_tier(api_key: str) -> str:
-    """
-    Pick the Groq model for this key, largest free model first.
+GROQ_CANDIDATES = ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
 
-    The PRD's provider is Groq's free tier. If the big model is not offered on
-    this account (free tier limits change), fall back to the smaller free model
-    rather than failing at the first question.
+
+def _groq_answers(api_key: str, model: str) -> bool:
+    """One tiny request: does this model actually answer on this key right now?"""
+    import requests
+
+    try:
+        probe = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"model": model, "max_tokens": 1,
+                  "messages": [{"role": "user", "content": "ok"}]},
+            timeout=8,
+        )
+    except Exception:  # pragma: no cover - network
+        return False
+    return probe.status_code == 200
+
+
+def _model_for_free_tier(api_key: str) -> str | None:
+    """
+    Pick a Groq model that answers right now, largest free model first.
+
+    A model can be listed and still be out of quota: Groq's free tier caps
+    requests per day per model, so ``gpt-oss-120b`` returns 429 while
+    ``gpt-oss-20b`` is still fine. Listing alone is therefore not enough - each
+    candidate is probed with one tiny request and the first that answers wins.
+    That is what keeps the questions on the PRD's provider instead of silently
+    falling through to the slower backup.
     """
     preferred = os.environ.get("GROQ_MODEL")
     if preferred:
         return preferred
-    try:
-        import requests
-
-        response = requests.get(
-            "https://api.groq.com/openai/v1/models",
-            headers={"Authorization": f"Bearer {api_key}"},
-            timeout=6,
-        )
-        available = {item["id"] for item in response.json().get("data", [])}
-    except Exception:  # pragma: no cover - offline or blocked
-        return "openai/gpt-oss-120b"
-    # A model can be listed and still be out of free quota for the day (Groq's
-    # free tier caps requests per day per model), so each candidate is probed
-    # with one tiny request and the first that answers wins. That is what keeps
-    # the questions working after the big model's daily cap is spent.
-    import requests
-
-    for candidate in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
-        if candidate in available:
+    for candidate in GROQ_CANDIDATES:
+        if _groq_answers(api_key, candidate):
             return candidate
-    return "openai/gpt-oss-120b"
+    return None
 
 
 _LLM_CACHE: dict[str, object] = {}
@@ -297,24 +303,13 @@ def build_llm():
 
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
     if groq_key:
+        # The chooser has already made a real request to each candidate, so the
+        # model it returns is one that answers on this key today.
         model = _model_for_free_tier(groq_key)
         if model:
-            try:
-                import requests
-
-                probe = requests.post(
-                    "https://api.groq.com/openai/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
-                    json={"model": model, "max_tokens": 1,
-                          "messages": [{"role": "user", "content": "ok"}]},
-                    timeout=8,
-                )
-                if probe.status_code == 200:
-                    _LLM_CACHE["model"] = f"groq:{model}"
-                    _LLM_CACHE["llm"] = Groq(api_key=groq_key, model_kwargs={"default": {"model": model}})
-                    return _LLM_CACHE["llm"]
-            except Exception:  # pragma: no cover - network
-                pass
+            _LLM_CACHE["model"] = f"groq:{model}"
+            _LLM_CACHE["llm"] = Groq(api_key=groq_key, model_kwargs={"default": {"model": model}})
+            return _LLM_CACHE["llm"]
 
     openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if openrouter_key:
