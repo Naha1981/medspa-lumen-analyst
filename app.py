@@ -19,6 +19,7 @@ follow-up the owner types all read the same views, so they cannot disagree.
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import os
@@ -26,6 +27,7 @@ import pathlib
 import re
 import shutil
 import tempfile
+import time
 
 import duckdb
 import pandas as pd
@@ -36,7 +38,7 @@ from panel.custom import JSComponent
 
 from lumen.ai import ExplorerUI
 from lumen.ai.agents import ChatAgent, SQLAgent, VegaLiteAgent
-from lumen.ai.llm import Google, Groq, OpenRouter
+from lumen.ai.llm import Google, Groq, Llm, OpenRouter
 from lumen.sources.duckdb import DuckDBSource
 from panel_splitjs import Split
 
@@ -293,6 +295,23 @@ OPENROUTER_FREE_MODELS = (
 )
 
 
+def _openrouter_answers(api_key: str, model: str) -> bool:
+    """One tiny request against OpenRouter: does this free model answer now?"""
+    import requests
+
+    try:
+        probe = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"model": model, "max_tokens": 1,
+                  "messages": [{"role": "user", "content": "ok"}]},
+            timeout=10,
+        )
+    except Exception:  # pragma: no cover - network
+        return False
+    return probe.status_code == 200
+
+
 def _openrouter_model(api_key: str) -> str | None:
     """
     Pick a free OpenRouter model that still answers.
@@ -300,24 +319,10 @@ def _openrouter_model(api_key: str) -> str | None:
     OpenRouter's free tier changes weekly: models get deprecated (404) or rate
     limited (429) without notice, so the chain is probed rather than hardcoded.
     """
-    import requests
-
     preferred = os.environ.get("OPENROUTER_MODEL")
     candidates = (preferred,) + OPENROUTER_FREE_MODELS if preferred else OPENROUTER_FREE_MODELS
     for candidate in candidates:
-        if not candidate:
-            continue
-        try:
-            probe = requests.post(
-                "https://openrouter.ai/api/v1/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                json={"model": candidate, "max_tokens": 1,
-                      "messages": [{"role": "user", "content": "ok"}]},
-                timeout=10,
-            )
-        except Exception:  # pragma: no cover - network
-            continue
-        if probe.status_code == 200:
+        if candidate and _openrouter_answers(api_key, candidate):
             return candidate
     return None
 
@@ -351,51 +356,250 @@ def _google_model(api_key: str) -> str | None:
     return None
 
 
+# Errors a different provider cannot fix: a bug in our own code, not the model.
+HOPELESS_ERRORS = (
+    AttributeError, ImportError, KeyError, MemoryError, NameError,
+    NotImplementedError, SyntaxError, TypeError,
+)
+
+# A demoted provider is probed again after this long, so a daily cap that
+# resets puts the fast provider back in front without a restart.
+REPROBE_SECONDS = 600
+
+
+def worth_another_provider(exc: BaseException) -> bool:
+    """
+    Could a different provider answer where this one just failed?
+
+    A rate limit, a timeout, a dropped connection, a rejected key, a model that
+    was retired or an empty structured answer are all things another provider
+    gets past. A TypeError or a KeyError is our own bug and is raised as it is.
+    """
+    return not isinstance(exc, HOPELESS_ERRORS)
+
+
+class FailoverLlm(Llm):
+    """
+    The free provider chain, with a failover that happens inside a question.
+
+    Each entry is a whole provider - Groq, Google AI Studio, OpenRouter - on a
+    free key from his vault. A startup probe orders them, but a probe only
+    proves a provider answered a second ago: Groq's free tier can run out
+    between one question and the next. So every call is attempted on the
+    provider that answered last, and a 429, a timeout, a dropped connection or
+    a rejected key moves that same call to the next provider instead of ending
+    the question. The provider that answered is written to ``_resolved_model``,
+    which is the name Lumen stamps under the answer, and to the default model in
+    ``model_kwargs``, so nothing downstream reports a provider that did not run.
+    """
+
+    display_name = param.String(default="Free model chain", constant=True)
+
+    def __init__(self, providers, **params):
+        """``providers`` is ``[(label, llm, probe), ...]`` in preference order."""
+        params.setdefault("model_kwargs", {"default": {"model": providers[0][0]}})
+        super().__init__(**params)
+        self._providers = list(providers)
+        self._order = list(range(len(self._providers)))
+        self._failed_at: dict[int, float] = {}
+
+    # -- ordering -----------------------------------------------------------
+    def _chain(self) -> list[tuple[int, str, object, object]]:
+        return [(index, *self._providers[index]) for index in list(self._order)]
+
+    def _promote(self, index: int) -> None:
+        if index in self._order:
+            self._order.remove(index)
+        self._order.insert(0, index)
+
+    def _demote(self, index: int) -> None:
+        if index in self._order:
+            self._order.remove(index)
+        self._order.append(index)
+        self._failed_at[index] = time.monotonic()
+
+    def _record(self, index: int) -> None:
+        """Name the provider that answered, in the stamp and in model_kwargs."""
+        label, llm, _probe = self._providers[index]
+        model = getattr(llm, "_resolved_model", None) or label.split(":", 1)[-1]
+        self._resolved_model = model
+        self.model_kwargs = {"default": {"model": model}}
+
+    async def _reprobe(self) -> None:
+        """Put a demoted provider back in front once it answers a probe again."""
+        now = time.monotonic()
+        for index in list(self._order[1:]):
+            if now - self._failed_at.get(index, 0.0) < REPROBE_SECONDS:
+                continue
+            _label, _llm, probe = self._providers[index]
+            try:
+                back = bool(await asyncio.to_thread(probe))
+            except Exception:  # pragma: no cover - probe is a network call
+                back = False
+            if back:
+                self._failed_at.pop(index, None)
+                self._promote(index)
+
+    @staticmethod
+    def _spec_for(llm, model_spec):
+        """A model key the provider actually has; anything else is its default."""
+        if isinstance(model_spec, dict):
+            return "default"
+        return model_spec if model_spec in getattr(llm, "model_kwargs", {}) else "default"
+
+    def _exhausted(self, last: BaseException | None) -> RuntimeError:
+        names = ", ".join(label for _i, label, _l, _p in self._chain())
+        error = RuntimeError(
+            f"Every free provider failed on this question ({names}). "
+            f"The last error was: {last}"
+        )
+        error.__cause__ = last
+        return error
+
+    # -- the two call paths -------------------------------------------------
+    async def invoke(
+        self,
+        messages,
+        system: str = "",
+        response_model=None,
+        allow_partial: bool = False,
+        model_spec="default",
+        tools=None,
+        submit_tool=None,
+        **input_kwargs,
+    ):
+        await self._reprobe()
+        last: BaseException | None = None
+        for index, _label, llm, _probe in self._chain():
+            try:
+                output = await llm.invoke(
+                    messages,
+                    system=system,
+                    response_model=response_model,
+                    allow_partial=allow_partial,
+                    model_spec=self._spec_for(llm, model_spec),
+                    tools=tools,
+                    submit_tool=submit_tool,
+                    **input_kwargs,
+                )
+            except Exception as exc:
+                if not worth_another_provider(exc):
+                    raise
+                self._demote(index)
+                last = exc
+                continue
+            self._record(index)
+            self._promote(index)
+            return output
+        raise self._exhausted(last)
+
+    async def stream(
+        self,
+        messages,
+        system: str = "",
+        response_model=None,
+        field=None,
+        model_spec="default",
+        tools=None,
+        **kwargs,
+    ):
+        """
+        Stream from one provider, buffered so a failure cannot mix two answers.
+
+        A half-streamed plan cannot be resumed on another provider: the consumer
+        has already painted the first provider's words. So each provider's
+        chunks are held until that provider finishes, and only then handed on.
+        The plan therefore arrives whole instead of in pieces, which is the
+        price of never showing a checklist built from two different models.
+        """
+        await self._reprobe()
+        last: BaseException | None = None
+        for index, _label, llm, _probe in self._chain():
+            chunks = []
+            try:
+                async for chunk in llm.stream(
+                    messages=messages,
+                    system=system,
+                    response_model=response_model,
+                    field=field,
+                    model_spec=self._spec_for(llm, model_spec),
+                    tools=tools,
+                    **kwargs,
+                ):
+                    chunks.append(chunk)
+            except Exception as exc:
+                if not worth_another_provider(exc):
+                    raise
+                self._demote(index)
+                last = exc
+                continue
+            self._record(index)
+            self._promote(index)
+            for chunk in chunks:
+                yield chunk
+            return
+        raise self._exhausted(last)
+
+
 def build_llm():
     """
     The free model chain: Groq, then Google AI Studio, then OpenRouter.
 
     A client cannot run on a key that dies after a hundred questions, so every
-    provider is probed with one tiny live request at startup and the first that
-    answers takes the session. A spent daily cap on one provider therefore costs
-    a second, not the app. Every key comes from his vault; nothing here signs up
-    for anything and nothing costs money.
+    provider is probed with one tiny live request at startup and the ones that
+    answer are tried first. A provider that has a key but fails its probe still
+    stays in the chain, behind the others: its cap resets, and the failover is
+    what puts it back rather than a restart. Every key comes from his vault;
+    nothing here signs up for anything and nothing costs money.
     """
     if "llm" in _LLM_CACHE:
         return _LLM_CACHE["llm"]
 
+    providers: list[tuple[str, object, object]] = []
+
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
     if groq_key:
-        # The chooser has already made a real request to each candidate, so the
-        # model it returns is one that answers on this key today.
-        model = _model_for_free_tier(groq_key)
-        if model:
-            _LLM_CACHE["model"] = f"groq:{model}"
-            _LLM_CACHE["llm"] = Groq(api_key=groq_key, model_kwargs={"default": {"model": model}})
-            return _LLM_CACHE["llm"]
+        model = _model_for_free_tier(groq_key) or os.environ.get("GROQ_MODEL") or GROQ_CANDIDATES[0]
+        try:
+            providers.append((
+                f"groq:{model}",
+                Groq(api_key=groq_key, model_kwargs={"default": {"model": model}}),
+                lambda key=groq_key, name=model: _groq_answers(key, name),
+            ))
+        except Exception:  # pragma: no cover - provider library
+            pass
 
     google_key = (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
     if google_key:
-        model = _google_model(google_key)
-        if model:
-            try:
-                _LLM_CACHE["model"] = f"google:{model}"
-                _LLM_CACHE["llm"] = Google(api_key=google_key, model_kwargs={"default": {"model": model}})
-                return _LLM_CACHE["llm"]
-            except Exception:  # pragma: no cover - provider library
-                pass
+        model = _google_model(google_key) or os.environ.get("GOOGLE_MODEL") or GOOGLE_MODELS[0]
+        try:
+            providers.append((
+                f"google:{model}",
+                Google(api_key=google_key, model_kwargs={"default": {"model": model}}),
+                lambda key=google_key, name=model: _google_answers(key, name),
+            ))
+        except Exception:  # pragma: no cover - provider library
+            pass
 
     openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if openrouter_key:
-        model = _openrouter_model(openrouter_key)
-        if model:
-            _LLM_CACHE["model"] = f"openrouter:{model}"
-            _LLM_CACHE["llm"] = OpenRouter(
-                api_key=openrouter_key, model_kwargs={"default": {"model": model}}
-            )
-            return _LLM_CACHE["llm"]
+        model = _openrouter_model(openrouter_key) or os.environ.get("OPENROUTER_MODEL") or OPENROUTER_FREE_MODELS[0]
+        try:
+            providers.append((
+                f"openrouter:{model}",
+                OpenRouter(api_key=openrouter_key, model_kwargs={"default": {"model": model}}),
+                lambda key=openrouter_key, name=model: _openrouter_answers(key, name),
+            ))
+        except Exception:  # pragma: no cover - provider library
+            pass
 
-    return None
+    if not providers:
+        return None
+
+    chain = FailoverLlm(providers)
+    _LLM_CACHE["model"] = providers[0][0]
+    _LLM_CACHE["llm"] = chain
+    return chain
 
 
 def build_source(db_path: pathlib.Path) -> DuckDBSource:
