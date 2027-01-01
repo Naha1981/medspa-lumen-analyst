@@ -53,6 +53,38 @@ logger = logging.getLogger("medspa.llm")
 _SECRET_IN_TEXT = re.compile(r"(key=|AIza|sk-|gsk_)[A-Za-z0-9_\-]{6,}", re.I)
 
 
+_TEXT_IN_DUMP = re.compile(r"text='((?:[^'\\]|\\.)*)'")
+
+
+def text_of(output):
+    """
+    The words from a provider's reply.
+
+    lumen's Google class hands back the raw GenAI response object on this
+    install instead of its text - the startup self-test logged a
+    GenerateContentResponse where every other provider returns a string - and a
+    response object is not a plan and not a SELECT. So a reply is unwrapped
+    here: candidates, parts, text. Anything already text is passed through.
+    """
+    if isinstance(output, str):
+        text = output
+    else:
+        parts: list[str] = []
+        for candidate in (getattr(output, "candidates", None) or []):
+            content = getattr(candidate, "content", None)
+            for part in (getattr(content, "parts", None) or []):
+                parts.append(getattr(part, "text", "") or "")
+        text = "".join(parts).strip() or str(output)
+    head = text[:300]
+    if head.startswith("sdk_http_response") or "candidates=[" in head:
+        # The object was already stringified upstream; the words are still in
+        # the text='...' fields of the dump.
+        found = _TEXT_IN_DUMP.findall(text)
+        if found:
+            return "".join(found)
+    return text
+
+
 def scrubbed(exc: BaseException) -> str:
     """One line of a provider's failure, with anything key-shaped removed."""
     return _SECRET_IN_TEXT.sub(r"\1***", f"{type(exc).__name__}: {exc}")[:400]
@@ -773,7 +805,7 @@ class FailoverLlm(Llm):
                     break
                 self._record(index)
                 self._promote(index)
-                return output
+                return text_of(output)
         raise self._exhausted(last)
 
     async def stream(
@@ -824,7 +856,7 @@ class FailoverLlm(Llm):
                 self._record(index)
                 self._promote(index)
                 for chunk in chunks:
-                    yield chunk
+                    yield chunk if isinstance(chunk, str) else text_of(chunk)
                 return
         raise self._exhausted(last)
 
