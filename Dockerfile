@@ -10,7 +10,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
-RUN python scripts/generate_medspa_data.py && python db/init_duckdb.py
+# The sample set is pinned to one end date on purpose: a demo whose totals
+# move with every deploy cannot be quoted to a client. Change this date
+# deliberately, never implicitly.
+RUN python scripts/generate_medspa_data.py --end-date 2026-12-31 && python db/init_duckdb.py
 
 EXPOSE 7860
 # Render injects $PORT; elsewhere it falls back to 7860.
