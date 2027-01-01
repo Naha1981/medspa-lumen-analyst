@@ -136,6 +136,10 @@ own code is still raised instead of being retried three times.
   Lumen's navigation drawer is hidden below 900px so it cannot cover an answer.
   A rule that stacked every flex row inside the explorer was tried and removed -
   it collapsed Lumen's splash so the starter questions could not be tapped.
-* **Sample data is synthetic** (fixed seed, no personal data, POPIA). Every
-  screen that shows it is labelled SAMPLE DATA; the upload replaces it with the
-  clinic's own export.
+* **Sample data is synthetic** (fixed seed, no personal data, POPIA) and is
+  generated when the image is built as "the last 90 days", so its window ends on
+  the build date and moves with each deploy. That keeps a demo looking current;
+  it also means two builds a week apart show slightly different totals, which is
+  why the provenance table on screen states the window it is showing. Every
+  screen that shows sample data is labelled SAMPLE DATA; an upload replaces it
+  with the clinic's own export.
