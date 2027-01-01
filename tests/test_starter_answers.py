@@ -26,7 +26,7 @@ QUESTIONS = {
               "Sandton, Bryanston, and Centurion.",
 }
 
-MONEY = re.compile(r"R [\d ]+\d")
+MONEY = re.compile(r"R[ \u00a0](?:\d|[ \u00a0])*\d")
 
 
 @pytest.fixture(scope="module")
@@ -64,7 +64,10 @@ def test_the_phone_answer_has_no_table(db, key):
 def test_the_phone_answer_keeps_every_figure(db, key):
     """Same money, same percentages: only the shape changes."""
     wide_text, narrow_text = wide(db, key), narrow(db, key)
-    assert sorted(MONEY.findall(wide_text)) == sorted(MONEY.findall(narrow_text))
+    def figures(text):
+        return sorted(f.replace("\u00a0", " ") for f in MONEY.findall(text))
+
+    assert figures(wide_text) == figures(narrow_text)
     wide_pct = re.findall(r"\d+\.\d%", wide_text)
     narrow_pct = re.findall(r"\d+\.\d%", narrow_text)
     assert sorted(wide_pct) == sorted(narrow_pct)
