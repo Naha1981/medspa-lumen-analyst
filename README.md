@@ -137,9 +137,11 @@ own code is still raised instead of being retried three times.
   A rule that stacked every flex row inside the explorer was tried and removed -
   it collapsed Lumen's splash so the starter questions could not be tapped.
 * **Sample data is synthetic** (fixed seed, no personal data, POPIA) and is
-  generated when the image is built as "the last 90 days", so its window ends on
-  the build date and moves with each deploy. That keeps a demo looking current;
-  it also means two builds a week apart show slightly different totals, which is
-  why the provenance table on screen states the window it is showing. Every
-  screen that shows sample data is labelled SAMPLE DATA; an upload replaces it
-  with the clinic's own export.
+  generated at image build time. Its window is **pinned** to 31 Dec 2026 in the
+  `Dockerfile` (`--end-date 2026-12-31`) so every build ships the same numbers:
+  a demo whose totals move with each deploy cannot be quoted to a client, and a
+  figure repeated from yesterday has to still be right today. Moving the window
+  is a deliberate edit to that one line. The provenance table on screen states
+  the window it is showing, and the moment a file is uploaded every row switches
+  to the client's own file name and that file's own date range, so sample
+  numbers can never be mistaken for the clinic's.
