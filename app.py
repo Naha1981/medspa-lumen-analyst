@@ -98,6 +98,12 @@ ANSWERING "WHAT IS MISSING OR UNATTRIBUTED" QUESTIONS:
 # answer is replaced with the one the app reads straight from the views.
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+")
 
+# What the fourth starter question asks, and what the app answers itself.
+GAP_QUESTION = re.compile(
+    r"missing|unattributed|cannot prove|can't prove|before i cut|not recorded|tracking gap",
+    re.IGNORECASE,
+)
+
 
 def invented_names(text: str, allowed: set[str]) -> list[str]:
     """Table, view or column names in ``text`` that do not exist in the schema."""
@@ -178,6 +184,26 @@ class MedSpaExplorer(ExplorerUI):
     """
 
     narrow = param.Boolean(default=False, doc="Build the split vertically for a phone.")
+
+    gap_answer = param.String(default="", doc="""
+        The gap answer the app renders itself, used when a question asks what the
+        records cannot prove.""")
+
+    async def _chat_invoke(self, messages, user, instance):
+        """
+        Answer "what is missing" questions from the views, not from the model.
+
+        The fourth starter question is the one a model gets wrong: it invents a
+        column (a run asked for an ``ltv`` column that does not exist and the
+        plan died on invalid SQL). Its answer has to be exact, so the app answers
+        it from v_data_gaps and v_channel_roas and never sends it to the model.
+        Every other question goes through Lumen as normal.
+        """
+        text = messages if isinstance(messages, str) else ""
+        if self.gap_answer and GAP_QUESTION.search(text):
+            instance.send(self.gap_answer, user="Lumen", respond=False)
+            return
+        return await super()._chat_invoke(messages, user, instance)
 
     def _render_main(self):
         main = super()._render_main()
@@ -470,6 +496,7 @@ def build_explorer(db_path: pathlib.Path, llm, narrow: bool = False):
         code_execution="disabled",       # SQL and Vega-Lite only, never Python exec
         agents=[ClinicSQLAgent(), ClinicVegaLiteAgent(), ClinicChatAgent()],
         narrow=narrow,
+        gap_answer=fallback,
     )
     pane = ui.__panel__()
     drawer = getattr(ui, "_nav_drawer", None)
