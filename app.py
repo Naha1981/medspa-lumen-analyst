@@ -272,14 +272,24 @@ def rows_markdown(columns: list[str], rows: list[tuple], limit: int = 20,
     return "\n".join([head, rule, body])
 
 
+def label_of(column: str) -> str:
+    """A column name a clinic owner reads: total_ad_spend -> Total ad spend."""
+    name = re.sub(r"_zar\b", " (R)", column)
+    name = name.replace("_", " ").strip()
+    return name[:1].upper() + name[1:]
+
+
 def rows_stacked(columns: list[str], rows: list[tuple], limit: int = 20) -> str:
     """One block per row, one named line per value: the phone version."""
     if len(columns) == 1:
-        return "\n".join(f"- {columns[0]}: {_cell(row[0])}" for row in rows[:limit])
+        return "\n".join(f"- {label_of(columns[0])}: {_cell(row[0])}" for row in rows[:limit])
     blocks = []
     for row in rows[:limit]:
         lines = [f"**{_cell(row[0])}**"]
-        lines.extend(f"- {column}: {_cell(value)}" for column, value in zip(columns[1:], row[1:]))
+        lines.extend(
+            f"- {label_of(column)}: {_cell(value)}"
+            for column, value in zip(columns[1:], row[1:])
+        )
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
 
@@ -498,11 +508,25 @@ class MedSpaExplorer(ExplorerUI):
         if self.gap_answer and GAP_QUESTION.search(text):
             instance.send(self.gap_answer, user="Lumen", respond=False)
             return
+        # The coordinator writes "Planner could not settle ... restate your
+        # request" and then raises. That card is an internal fault report, not
+        # an answer, and the two-call path answers the same question below it.
+        # It is stopped at the door rather than removed afterwards: a message
+        # that was never sent cannot flash up, and timing cannot let it through.
+        original_send = instance.send
+
+        def send_without_fault_cards(value, **kwargs):
+            text = value if isinstance(value, str) else getattr(value, "object", "")
+            if isinstance(text, str) and PLANNER_ERROR_CARD.search(text):
+                logger.warning("dropped an internal error card: %s", text[:80])
+                return None
+            return original_send(value, **kwargs)
+
+        instance.send = send_without_fault_cards
         try:
             result = await super()._chat_invoke(messages, user, instance)
-            stamp_last_answer(instance, self.llm)
-            return result
         except Exception as exc:
+            instance.send = original_send
             logger.warning("planner path failed: %s", scrubbed(exc))
             # Lumen's planner or its provider gave up. Answer the question the
             # short way - one SELECT, one narration - rather than showing a
@@ -515,6 +539,10 @@ class MedSpaExplorer(ExplorerUI):
                 drop_planner_errors(instance)
             instance.send(answer or BUSY_LINE, user="Lumen", respond=False)
             return
+        else:
+            instance.send = original_send
+            stamp_last_answer(instance, self.llm)
+            return result
 
     def _render_main(self):
         main = super()._render_main()
