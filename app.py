@@ -419,20 +419,33 @@ PROBE_PROMPT = "Reply with the single word: ready"
 
 
 def _groq_answers(api_key: str, model: str) -> bool:
-    """One tiny request: does this model actually answer on this key right now?"""
+    """
+    One tiny request: does this model actually answer on this key right now?
+
+    A 200 is not enough. A reasoning model can spend the whole output budget on
+    its thoughts and come back with empty content, which passes a status check
+    and then fails a real call, so the probe requires words back.
+    """
     import requests
 
     try:
         probe = requests.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": model, "max_tokens": 16,
+            json={"model": model, "max_tokens": 128,
                   "messages": [{"role": "user", "content": PROBE_PROMPT}]},
-            timeout=8,
+            timeout=15,
         )
     except Exception:  # pragma: no cover - network
         return False
-    return probe.status_code == 200
+    if probe.status_code != 200:
+        return False
+    try:
+        choices = probe.json().get("choices") or []
+        content = (choices[0].get("message") or {}).get("content") or ""
+    except Exception:  # pragma: no cover - unexpected body
+        return False
+    return bool(str(content).strip())
 
 
 def _model_for_free_tier(api_key: str) -> str | None:
@@ -459,9 +472,9 @@ _LLM_CACHE: dict[str, object] = {}
 
 
 OPENROUTER_FREE_MODELS = (
+    "z-ai/glm-5.3:free",
     "~recursive/flint-latest:free",
-    "z-ai/glm-latest:free",
-    "scaledown/toolcall:free",
+    "nvidia/nemotron-3.5-lightning:free",
 )
 
 
@@ -473,13 +486,20 @@ def _openrouter_answers(api_key: str, model: str) -> bool:
         probe = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": model, "max_tokens": 16,
+            json={"model": model, "max_tokens": 64,
                   "messages": [{"role": "user", "content": PROBE_PROMPT}]},
-            timeout=10,
+            timeout=15,
         )
     except Exception:  # pragma: no cover - network
         return False
-    return probe.status_code == 200
+    if probe.status_code != 200:
+        return False
+    try:
+        choices = probe.json().get("choices") or []
+        content = (choices[0].get("message") or {}).get("content") or ""
+    except Exception:  # pragma: no cover - unexpected body
+        return False
+    return bool(str(content).strip())
 
 
 def _openrouter_model(api_key: str) -> str | None:
@@ -497,11 +517,32 @@ def _openrouter_model(api_key: str) -> str | None:
     return None
 
 
-GOOGLE_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite")
+# Probed on 1 Jan 2027 against this key: gemini-3.8-flash answers but its free
+# tier is 20 requests a day per model and was spent, 3.6-flash returns 503, and
+# gemini-3.1-flash-lite answers every time. Lumen sends thinking_budget=0, which
+# the *-flash-lite-latest aliases and 3.5-flash-lite reject with a 400, so only
+# models that take that setting are listed. Lite first: it is the one with room
+# left on a free key, and the flash models are fallbacks for when it caps.
+GOOGLE_MODELS = (
+    "gemini-3.1-flash-lite",
+    "gemini-3.7-flash",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+)
 
 
 def _google_answers(api_key: str, model: str) -> bool:
-    """One tiny request against Google AI Studio: does this model answer now?"""
+    """
+    One tiny request against Google AI Studio: does this model answer now?
+
+    The probe looks like the traffic it predicts: lumen sends
+    ``thinking_budget=0``, so the probe sends it too, and a model that rejects
+    that setting fails here instead of on a client's question. A 200 alone is
+    not enough either - a thinking model can spend the whole output budget on
+    thoughts and return a candidate with no text, which passes a status check
+    and then fails the real call. So the probe asks for a word and requires one
+    back.
+    """
     import requests
 
     try:
@@ -509,21 +550,49 @@ def _google_answers(api_key: str, model: str) -> bool:
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
             params={"key": api_key},
             json={"contents": [{"parts": [{"text": PROBE_PROMPT}]}],
-                  "generationConfig": {"maxOutputTokens": 16}},
-            timeout=10,
+                  "generationConfig": {"maxOutputTokens": 64,
+                                       "thinkingConfig": {"thinkingBudget": 0}}},
+            timeout=15,
         )
     except Exception:  # pragma: no cover - network
         return False
-    return probe.status_code == 200
+    if probe.status_code != 200:
+        return False
+    try:
+        candidates = probe.json().get("candidates") or []
+        parts = (candidates[0].get("content") or {}).get("parts") or []
+    except Exception:  # pragma: no cover - unexpected body
+        return False
+    return any((part.get("text") or "").strip() for part in parts)
 
 
-def _google_model(api_key: str) -> str | None:
-    """The first Google model that answers on this key right now."""
+def _google_chain(api_key: str) -> list[tuple[str, object, object]]:
+    """
+    One chain entry per Google model, the ones answering now first.
+
+    A free Google key caps each model separately, so a cap on one model has to
+    move the question to the next model rather than end it. Each entry is
+    probed once at startup; the models that answer are put in front and the
+    silent ones stay behind them, which is where a cap that resets puts them
+    back through the reprobe.
+    """
     preferred = os.environ.get("GOOGLE_MODEL")
-    for candidate in ((preferred,) if preferred else ()) + GOOGLE_MODELS:
-        if candidate and _google_answers(api_key, candidate):
-            return candidate
-    return None
+    candidates = list(dict.fromkeys(([preferred] if preferred else []) + list(GOOGLE_MODELS)))
+    answering: list[tuple[str, object, object]] = []
+    silent: list[tuple[str, object, object]] = []
+    for model in candidates:
+        try:
+            llm = Google(api_key=api_key, model_kwargs={"default": {"model": model}})
+        except Exception:  # pragma: no cover - provider library
+            continue
+        entry = (
+            f"google:{model}",
+            llm,
+            lambda key=api_key, name=model: _google_answers(key, name),
+        )
+        (answering if _google_answers(api_key, model) else silent).append(entry)
+    return answering + silent
+
 
 
 # Errors a different provider cannot fix: a bug in our own code, not the model.
@@ -606,7 +675,11 @@ class FailoverLlm(Llm):
         """Name the provider that answered, in the stamp and in model_kwargs."""
         label, llm, _probe = self._providers[index]
         model = getattr(llm, "_resolved_model", None) or label.split(":", 1)[-1]
-        self._resolved_model = model
+        # The stamp names the provider too: "openai/gpt-oss-120b" reads as
+        # OpenAI when it was Groq that answered, and "gemini-3.1-flash-lite"
+        # does not say Google. model_kwargs keeps the bare model name, because
+        # that is what the provider client is sent.
+        self._resolved_model = label
         self.model_kwargs = {"default": {"model": model}}
 
     async def _reprobe(self) -> None:
@@ -770,15 +843,7 @@ def build_llm():
 
     google_key = (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
     if google_key:
-        model = _google_model(google_key) or os.environ.get("GOOGLE_MODEL") or GOOGLE_MODELS[0]
-        try:
-            providers.append((
-                f"google:{model}",
-                Google(api_key=google_key, model_kwargs={"default": {"model": model}}),
-                lambda key=google_key, name=model: _google_answers(key, name),
-            ))
-        except Exception:  # pragma: no cover - provider library
-            pass
+        providers.extend(_google_chain(google_key))
 
     openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if openrouter_key:

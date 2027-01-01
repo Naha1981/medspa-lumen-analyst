@@ -95,7 +95,7 @@ def test_the_stamp_names_the_provider_that_answered():
 
     ask(llm)
 
-    assert llm._resolved_model == "gemini-3.8-flash"
+    assert llm._resolved_model == "provider:gemini-3.8-flash"
     assert llm.model_kwargs["default"]["model"] == "gemini-3.8-flash"
 
 
@@ -153,14 +153,14 @@ def test_a_recovered_provider_goes_back_in_front():
     llm = chain(groq, google, probes=[lambda: True, lambda: True])
 
     ask(llm)                      # Groq is demoted
-    assert llm._resolved_model == "gemini-3.8-flash"
+    assert llm._resolved_model == "provider:gemini-3.8-flash"
 
     # Pretend ten minutes have passed and Groq's cap has reset.
     llm._failed_at = {index: llm._failed_at[index] - REPROBE_SECONDS - 1 for index in llm._failed_at}
     groq.error = None
 
     ask(llm)
-    assert llm._resolved_model == "gpt-oss-20b"
+    assert llm._resolved_model == "provider:gpt-oss-20b"
 
 
 def test_a_provider_that_still_fails_its_probe_stays_at_the_back():
@@ -173,7 +173,7 @@ def test_a_provider_that_still_fails_its_probe_stays_at_the_back():
     groq.error = None
     ask(llm)
 
-    assert llm._resolved_model == "gemini-3.8-flash"
+    assert llm._resolved_model == "provider:gemini-3.8-flash"
     assert groq.calls == RATE_LIMIT_ATTEMPTS
 
 
@@ -206,7 +206,7 @@ def test_a_stream_keeps_the_stamp_of_the_provider_that_finished_it():
 
     stream(llm)
 
-    assert llm._resolved_model == "gemini-3.8-flash"
+    assert llm._resolved_model == "provider:gemini-3.8-flash"
 
 
 # --------------------------------------------------------------------------- #
