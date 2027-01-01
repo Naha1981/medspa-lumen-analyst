@@ -222,3 +222,30 @@ def test_provider_trouble_is_worth_another_provider(error):
 ])
 def test_our_own_bugs_are_not_worth_another_provider(error):
     assert worth_another_provider(error) is False
+
+
+def test_a_provider_that_never_failed_is_not_probed_on_every_question():
+    """Regression: a machine up for over ten minutes must not re-probe everyone.
+
+    The probe timestamp for a provider that never failed used to default to
+    zero, so ``monotonic()`` (seconds since boot) made every provider look
+    overdue and the chain was re-ordered behind the caller's back.
+    """
+    probes = []
+
+    def counted(name):
+        def probe():
+            probes.append(name)
+            return True
+
+        return probe
+
+    groq = FakeProvider("gpt-oss-20b")
+    google = FakeProvider("gemini-3.8-flash")
+    llm = chain(groq, google, probes=[counted("groq"), counted("google")])
+
+    ask(llm)
+    ask(llm)
+
+    assert probes == []
+    assert llm._order == [0, 1]
