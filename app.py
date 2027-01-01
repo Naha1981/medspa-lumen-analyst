@@ -36,7 +36,7 @@ from panel.custom import JSComponent
 
 from lumen.ai import ExplorerUI
 from lumen.ai.agents import ChatAgent, SQLAgent, VegaLiteAgent
-from lumen.ai.llm import Groq, OpenRouter
+from lumen.ai.llm import Google, Groq, OpenRouter
 from lumen.sources.duckdb import DuckDBSource
 from panel_splitjs import Split
 
@@ -315,14 +315,44 @@ def _openrouter_model(api_key: str) -> str | None:
     return None
 
 
+GOOGLE_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite")
+
+
+def _google_answers(api_key: str, model: str) -> bool:
+    """One tiny request against Google AI Studio: does this model answer now?"""
+    import requests
+
+    try:
+        probe = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            params={"key": api_key},
+            json={"contents": [{"parts": [{"text": "ok"}]}],
+                  "generationConfig": {"maxOutputTokens": 1}},
+            timeout=10,
+        )
+    except Exception:  # pragma: no cover - network
+        return False
+    return probe.status_code == 200
+
+
+def _google_model(api_key: str) -> str | None:
+    """The first Google model that answers on this key right now."""
+    preferred = os.environ.get("GOOGLE_MODEL")
+    for candidate in ((preferred,) if preferred else ()) + GOOGLE_MODELS:
+        if candidate and _google_answers(api_key, candidate):
+            return candidate
+    return None
+
+
 def build_llm():
     """
-    The free model chain: Groq first, OpenRouter behind it.
+    The free model chain: Groq, then Google AI Studio, then OpenRouter.
 
-    A client cannot run on a key that dies after a hundred questions, so when
-    every Groq model is out of quota the app falls through to a second free
-    provider instead of going dark. Both keys come from his vault; nothing here
-    signs up for anything.
+    A client cannot run on a key that dies after a hundred questions, so every
+    provider is probed with one tiny live request at startup and the first that
+    answers takes the session. A spent daily cap on one provider therefore costs
+    a second, not the app. Every key comes from his vault; nothing here signs up
+    for anything and nothing costs money.
     """
     if "llm" in _LLM_CACHE:
         return _LLM_CACHE["llm"]
@@ -336,6 +366,17 @@ def build_llm():
             _LLM_CACHE["model"] = f"groq:{model}"
             _LLM_CACHE["llm"] = Groq(api_key=groq_key, model_kwargs={"default": {"model": model}})
             return _LLM_CACHE["llm"]
+
+    google_key = (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY") or "").strip()
+    if google_key:
+        model = _google_model(google_key)
+        if model:
+            try:
+                _LLM_CACHE["model"] = f"google:{model}"
+                _LLM_CACHE["llm"] = Google(api_key=google_key, model_kwargs={"default": {"model": model}})
+                return _LLM_CACHE["llm"]
+            except Exception:  # pragma: no cover - provider library
+                pass
 
     openrouter_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if openrouter_key:
