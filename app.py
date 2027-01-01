@@ -251,17 +251,41 @@ def _cell(value) -> str:
     return str(value)
 
 
-def rows_markdown(columns: list[str], rows: list[tuple], limit: int = 20) -> str:
-    """A small table for the answer, wide enough to read and no wider."""
+def rows_markdown(columns: list[str], rows: list[tuple], limit: int = 20,
+                  narrow: bool = False) -> str:
+    """
+    A small table for the answer, or stacked rows on a phone.
+
+    A markdown table in a 390px chat bubble squeezes every column: branch names
+    break mid-word ("Centu rion") and the header row scrolls out of sight. Under
+    600px the same rows are written one per block, each column named on its own
+    line, so every name, every number and every label stays readable without a
+    sideways scroll.
+    """
     if not columns:
         return ""
+    if narrow:
+        return rows_stacked(columns, rows, limit)
     head = "| " + " | ".join(columns) + " |"
     rule = "|" + "|".join("---" for _ in columns) + "|"
     body = "\n".join("| " + " | ".join(_cell(v) for v in row) + " |" for row in rows[:limit])
     return "\n".join([head, rule, body])
 
 
-async def one_query_answer(db_path: pathlib.Path, question: str) -> str | None:
+def rows_stacked(columns: list[str], rows: list[tuple], limit: int = 20) -> str:
+    """One block per row, one named line per value: the phone version."""
+    if len(columns) == 1:
+        return "\n".join(f"- {columns[0]}: {_cell(row[0])}" for row in rows[:limit])
+    blocks = []
+    for row in rows[:limit]:
+        lines = [f"**{_cell(row[0])}**"]
+        lines.extend(f"- {column}: {_cell(value)}" for column, value in zip(columns[1:], row[1:]))
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+async def one_query_answer(db_path: pathlib.Path, question: str,
+                           narrow: bool = False) -> str | None:
     """
     Answer a typed question with two model calls: one SELECT, one narration.
 
@@ -300,7 +324,7 @@ async def one_query_answer(db_path: pathlib.Path, question: str) -> str | None:
     if error is not None:
         return None
 
-    table = rows_markdown(columns, rows)
+    table = rows_markdown(columns, rows, narrow=narrow)
     payload = (
         f"Question: {question}\n\n"
         f"Rows returned ({len(rows)}):\n{table}"
@@ -323,6 +347,33 @@ PLANNER_ERROR_CARD = re.compile(
     r"planner could not settle|could not settle on a plan|please restate your request",
     re.I,
 )
+
+
+def stamp_last_answer(interface, llm) -> None:
+    """
+    Put the provider line under the last answer, whichever path wrote it.
+
+    The two-call path stamps its own text, but an answer that came back through
+    Lumen's planner is written by lumen, and its footer stamp only appears when
+    the model was resolved before the message was made. So the last answer is
+    stamped here too, once, whatever produced it.
+    """
+    label = getattr(llm, "_resolved_model", None)
+    if not label:
+        return
+    try:
+        for obj in reversed(list(interface.objects)):
+            text = getattr(obj, "object", None)
+            if not isinstance(text, str) or not text.strip():
+                continue
+            if getattr(obj, "user", None) != "Lumen":
+                return
+            if "Answered by" in text:
+                return
+            obj.object = f"{text.rstrip()}\n\n*Answered by {label}*"
+            return
+    except Exception as exc:  # pragma: no cover - UI shape
+        logger.warning("could not stamp the answer: %s", scrubbed(exc))
 
 
 def drop_planner_errors(interface) -> None:
@@ -448,13 +499,18 @@ class MedSpaExplorer(ExplorerUI):
             instance.send(self.gap_answer, user="Lumen", respond=False)
             return
         try:
-            return await super()._chat_invoke(messages, user, instance)
+            result = await super()._chat_invoke(messages, user, instance)
+            stamp_last_answer(instance, self.llm)
+            return result
         except Exception as exc:
             logger.warning("planner path failed: %s", scrubbed(exc))
             # Lumen's planner or its provider gave up. Answer the question the
             # short way - one SELECT, one narration - rather than showing a
             # refusal that reads like a broken app.
-            answer = await one_query_answer(pathlib.Path(self.db_path), text) if self.db_path else None
+            answer = (
+                await one_query_answer(pathlib.Path(self.db_path), text, narrow=self.narrow)
+                if self.db_path else None
+            )
             if answer:
                 drop_planner_errors(instance)
             instance.send(answer or BUSY_LINE, user="Lumen", respond=False)
