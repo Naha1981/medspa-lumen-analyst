@@ -706,7 +706,9 @@ def _phone_rows(heading: str, rows: list[tuple[str, list[tuple[str, str]]]]) -> 
     blocks = []
     for title, pairs in rows:
         lines = [f"**{title}**"]
-        lines.extend(f"- {label}: {value}" for label, value in pairs)
+        # Non-breaking spaces inside a figure keep "R 110 861" on one line: in a
+        # phone-width bubble a normal space lets the number split across lines.
+        lines.extend(f"- {label}: {value.replace(' ', chr(160))}" for label, value in pairs)
         blocks.append("\n".join(lines))
     return f"**{heading}**\n\n" + "\n\n".join(blocks)
 
