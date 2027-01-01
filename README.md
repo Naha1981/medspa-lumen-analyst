@@ -145,3 +145,19 @@ own code is still raised instead of being retried three times.
   the window it is showing, and the moment a file is uploaded every row switches
   to the client's own file name and that file's own date range, so sample
   numbers can never be mistaken for the clinic's.
+
+## The free ceiling, plainly
+
+The chat runs on free tiers, and a free tier is a small daily allowance:
+
+- Google AI Studio: about 20 requests a day per flash model on this key
+  (gemini-3.8-flash and gemini-3.7-flash share one allowance), and
+  gemini-3.1-flash-lite is the model that answers today.
+- Groq: 100 requests a day per model, across the three chat models it lists.
+- OpenRouter: no free call on this key (it returns 401 "User not found"), so it
+  is the last entry in the chain and does nothing until a new key exists.
+
+One typed question costs two to five model calls. So this demo supports a
+handful of questions a day, not a queue of clients. Nothing here is paid and no
+card is on file; the four starter questions that read the views cost no model
+calls at all.

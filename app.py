@@ -309,10 +309,43 @@ async def one_query_answer(db_path: pathlib.Path, question: str) -> str | None:
         narration = await llm.invoke([{"role": "user", "content": payload}], system=NARRATE_SYSTEM)
     except Exception:
         return None
-    text = (narration if isinstance(narration, str) else str(narration)).strip()
+    text = text_of(narration).strip()
     if not text:
         return None
-    return f"{text}\n\n{table}\n\n```sql\n{sql}\n```"
+    # Say which free provider answered. Lumen stamps only the messages it
+    # makes itself, and this answer is written here, so the line goes in the
+    # text: every answer then says what produced it.
+    answered_by = getattr(llm, "_resolved_model", None) or "the free model chain"
+    return f"{text}\n\n{table}\n\n```sql\n{sql}\n```\n\n*Answered by {answered_by}*"
+
+
+PLANNER_ERROR_CARD = re.compile(
+    r"planner could not settle|could not settle on a plan|please restate your request",
+    re.I,
+)
+
+
+def drop_planner_errors(interface) -> None:
+    """
+    Remove the planner's failure card from a chat that recovered.
+
+    The coordinator writes "Planner could not settle on a plan of action"
+    before it raises, and the two-call path then answers the same question
+    correctly. Leaving that card above a good answer reads as a broken app, so
+    it is taken out of the conversation instead of collapsed or greyed.
+    """
+    try:
+        kept = [
+            obj for obj in list(interface.objects)
+            if not (
+                isinstance(getattr(obj, "object", None), str)
+                and PLANNER_ERROR_CARD.search(obj.object)
+            )
+        ]
+        if len(kept) != len(interface.objects):
+            interface.objects = kept
+    except Exception as exc:  # pragma: no cover - UI shape
+        logger.warning("could not drop the planner card: %s", scrubbed(exc))
 
 
 class MedSpaChatAgent(ChatAgent):
@@ -422,6 +455,8 @@ class MedSpaExplorer(ExplorerUI):
             # short way - one SELECT, one narration - rather than showing a
             # refusal that reads like a broken app.
             answer = await one_query_answer(pathlib.Path(self.db_path), text) if self.db_path else None
+            if answer:
+                drop_planner_errors(instance)
             instance.send(answer or BUSY_LINE, user="Lumen", respond=False)
             return
 
