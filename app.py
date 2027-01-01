@@ -359,6 +359,26 @@ PLANNER_ERROR_CARD = re.compile(
 )
 
 
+def clear_planner_card(explorer) -> None:
+    """
+    Take the planner's checklist card out of a chat that recovered.
+
+    The coordinator streams a Card into the chat at the start of planning and
+    writes its failure into that card's title - "Planner could not settle on a
+    plan of action ... restate your request" - then raises. The two-call path
+    answers the same question, so the card is hidden rather than left above a
+    correct answer, where it reads as a fault. It is not a chat message, which
+    is why filtering messages never caught it.
+    """
+    try:
+        coordinator = getattr(explorer, "_coordinator", None)
+        layout = getattr(coordinator, "steps_layout", None)
+        if layout is not None:
+            layout.visible = False
+    except Exception as exc:  # pragma: no cover - UI shape
+        logger.warning("could not clear the planner card: %s", scrubbed(exc))
+
+
 def stamp_last_answer(interface, llm) -> None:
     """
     Put the provider line under the last answer, whichever path wrote it.
@@ -536,6 +556,7 @@ class MedSpaExplorer(ExplorerUI):
                 if self.db_path else None
             )
             if answer:
+                clear_planner_card(self)
                 drop_planner_errors(instance)
             instance.send(answer or BUSY_LINE, user="Lumen", respond=False)
             return
