@@ -429,7 +429,11 @@ class FailoverLlm(Llm):
         """Put a demoted provider back in front once it answers a probe again."""
         now = time.monotonic()
         for index in list(self._order[1:]):
-            if now - self._failed_at.get(index, 0.0) < REPROBE_SECONDS:
+            # Only a provider that has actually failed is due a probe. Using a
+            # default timestamp here would make every provider look overdue on
+            # a machine that has been up for more than ten minutes.
+            failed_at = self._failed_at.get(index)
+            if failed_at is None or now - failed_at < REPROBE_SECONDS:
                 continue
             _label, _llm, probe = self._providers[index]
             try:
