@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import logging
 import os
 import pathlib
 import re
@@ -44,6 +45,18 @@ from panel_splitjs import Split
 
 from db.init_duckdb import DEFAULT_DATA_DIR, TABLES, build_database
 from etl.column_mapper import ALIASES, map_dataframe, read_table
+
+logger = logging.getLogger("medspa.llm")
+
+# A provider error can quote the request it failed on. A key never reaches the
+# logs: anything that looks like one is replaced before it is written.
+_SECRET_IN_TEXT = re.compile(r"(key=|AIza|sk-|gsk_)[A-Za-z0-9_\-]{6,}", re.I)
+
+
+def scrubbed(exc: BaseException) -> str:
+    """One line of a provider's failure, with anything key-shaped removed."""
+    return _SECRET_IN_TEXT.sub(r"\1***", f"{type(exc).__name__}: {exc}")[:400]
+
 
 ROOT = pathlib.Path(__file__).resolve().parent
 EXAMPLES = ROOT / "data" / "examples"
@@ -371,7 +384,8 @@ class MedSpaExplorer(ExplorerUI):
             return
         try:
             return await super()._chat_invoke(messages, user, instance)
-        except Exception:
+        except Exception as exc:
+            logger.warning("planner path failed: %s", scrubbed(exc))
             # Lumen's planner or its provider gave up. Answer the question the
             # short way - one SELECT, one narration - rather than showing a
             # refusal that reads like a broken app.
@@ -747,6 +761,7 @@ class FailoverLlm(Llm):
                 except Exception as exc:
                     if not worth_another_provider(exc):
                         raise
+                    logger.warning("provider %s failed: %s", _label, scrubbed(exc))
                     # A per-minute limit clears in seconds; a daily cap does not.
                     # One short wait is worth it before spending another
                     # provider's quota on the same question.
@@ -799,6 +814,7 @@ class FailoverLlm(Llm):
                 except Exception as exc:
                     if not worth_another_provider(exc):
                         raise
+                    logger.warning("provider %s failed: %s", _label, scrubbed(exc))
                     if is_rate_limit(exc) and attempt + 1 < RATE_LIMIT_ATTEMPTS:
                         await asyncio.sleep(RATE_LIMIT_BACKOFF * (attempt + 1))
                         continue
@@ -860,6 +876,7 @@ def build_llm():
     if not providers:
         return None
 
+    logger.warning("free model chain: %s", ", ".join(label for label, _l, _p in providers))
     chain = FailoverLlm(providers)
     _LLM_CACHE["model"] = providers[0][0]
     _LLM_CACHE["llm"] = chain
