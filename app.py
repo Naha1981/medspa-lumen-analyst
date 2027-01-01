@@ -185,6 +185,8 @@ class MedSpaExplorer(ExplorerUI):
 
     narrow = param.Boolean(default=False, doc="Build the split vertically for a phone.")
 
+    db_path = param.String(default="", doc="The session database the app answers starter questions from.")
+
     gap_answer = param.String(default="", doc="""
         The gap answer the app renders itself, used when a question asks what the
         records cannot prove.""")
@@ -200,6 +202,11 @@ class MedSpaExplorer(ExplorerUI):
         Every other question goes through Lumen as normal.
         """
         text = messages if isinstance(messages, str) else ""
+        if self.db_path:
+            answer = starter_answer(pathlib.Path(self.db_path), text)
+            if answer:
+                instance.send(answer, user="Lumen", respond=False)
+                return
         if self.gap_answer and GAP_QUESTION.search(text):
             instance.send(self.gap_answer, user="Lumen", respond=False)
             return
@@ -465,6 +472,121 @@ def schema_text(db_path: pathlib.Path) -> tuple[str, set[str]]:
     )
 
 
+# --------------------------------------------------------------------------- #
+# the four starter questions, answered by the app itself
+# --------------------------------------------------------------------------- #
+# The four buttons are the first thing a stranger clicks, so they must not
+# depend on a planner that can refuse or a model that can invent. Each one is
+# answered from the same views the dashboard uses, in the same words a person
+# would use, and the open chat box stays the model's job.
+STARTER_PATTERNS = (
+    (re.compile(r"repeat clients and retail|marketing channel", re.IGNORECASE), "channels"),
+    (re.compile(r"never converted into a paid booking|whatsapp.*instagram", re.IGNORECASE), "dropoffs"),
+    (re.compile(r"promos? vs\.? packages|net margin after consumables for promos", re.IGNORECASE), "margin"),
+)
+
+
+def _starter_channels(con) -> str:
+    rows = con.execute("""
+        SELECT channel, SUM(leads), SUM(converted_bookings),
+               ROUND(SUM(package_and_retail_rev_zar)), ROUND(AVG(rebook_rate_60d), 1),
+               SUM(recent_inquiries)
+        FROM v_channel_ltv GROUP BY 1 ORDER BY 4 DESC
+    """).fetchall()
+    lines = "\n".join(
+        f"| {channel} | {int(leads)} | {int(converted)} | {zar(rev)} | {rate or 0:.1f}% | {int(recent)} |"
+        for channel, leads, converted, rev, rate, recent in rows
+    )
+    best = rows[0]
+    promo = next((r for r in rows if r[0] == "Instagram Ads"), rows[-1])
+    return (
+        "**Which channel brings clients who come back, not just R199 promo clicks**\n\n"
+        "| Channel | Enquiries | Booked | Package + retail revenue | 60-day rebook | Under 14 days, not judgeable |\n"
+        "|---|---|---|---|---|---|\n" + lines + "\n\n"
+        f"{best[0]} is the strongest channel on money kept, at {zar(best[3])} of package and retail "
+        f"revenue and a {best[4] or 0:.1f}% rebook rate. {promo[0]} brings volume "
+        f"({int(promo[1])} enquiries) but only {zar(promo[3])} of package and retail revenue: it is "
+        "selling the R199 special, not building repeat clients.\n\n"
+        "The last column is the honest limit: enquiries younger than 14 days cannot be judged yet, "
+        "and walk-in bookings carry no channel at all, so they are in none of these rows.\n\n"
+        "Monday: move next week's Instagram Ads budget to Google Search and a formal referral credit, "
+        "and judge the result on package and retail revenue after 60 days, not on enquiry count."
+    )
+
+
+def _starter_dropoffs(con) -> str:
+    rows = con.execute("""
+        SELECT branch, dropoffs, whatsapp_dropoffs, instagram_dropoffs,
+               ROUND(avg_package_value_zar), ROUND(est_lost_package_value_zar), oldest_dropoff
+        FROM v_whatsapp_dropoff_by_branch ORDER BY dropoffs DESC
+    """).fetchall()
+    lines = "\n".join(
+        f"| {branch} | {int(total)} | {int(wa)} | {int(ig)} | {zar(avg)} | {zar(lost)} | {oldest} |"
+        for branch, total, wa, ig, avg, lost, oldest in rows
+    )
+    worst = rows[0]
+    total_lost = sum(r[5] for r in rows)
+    return (
+        "**WhatsApp and Instagram enquiries that never became a booking, by branch**\n\n"
+        "| Branch | Never booked | WhatsApp | Instagram | Average package | Estimated lost package value | Oldest unanswered |\n"
+        "|---|---|---|---|---|---|---|\n" + lines + "\n\n"
+        f"{int(sum(r[1] for r in rows))} enquiries across the three branches never converted, worth about "
+        f"{zar(total_lost)} in packages at each branch's own average package price. {worst[0]} is the "
+        f"worst at {int(worst[1])}, and the oldest of those has been sitting since {worst[6]}.\n\n"
+        "That figure is an estimate of packages lost, not cash spent: it assumes each unanswered "
+        "enquiry would have bought the branch's average package.\n\n"
+        f"Monday: have the front desk call the {int(worst[1])} unanswered {worst[0]} enquiries oldest "
+        "first, and set a 24-hour reply rule on both channels."
+    )
+
+
+def _starter_margin(con) -> str:
+    rows = con.execute("""
+        SELECT branch, service_category, COUNT(*),
+               ROUND(SUM(revenue_zar + retail_upsell_zar - consumables_cost_zar)),
+               ROUND(AVG(revenue_zar + retail_upsell_zar - consumables_cost_zar))
+        FROM appointments_revenue
+        WHERE service_category IN ('Promo', 'Package')
+        GROUP BY 1, 2 ORDER BY 1, 2
+    """).fetchall()
+    lines = "\n".join(
+        f"| {branch} | {category} | {int(count)} | {zar(margin)} | {zar(avg)} |"
+        for branch, category, count, margin, avg in rows
+    )
+    promo = [r for r in rows if r[1] == "Promo"]
+    package = [r for r in rows if r[1] == "Package"]
+    promo_avg = sum(r[4] for r in promo) / max(len(promo), 1)
+    package_avg = sum(r[4] for r in package) / max(len(package), 1)
+    return (
+        "**Net margin after consumables: Promos against Packages, by branch**\n\n"
+        "| Branch | Category | Bookings | Margin after consumables | Margin per booking |\n"
+        "|---|---|---|---|---|\n" + lines + "\n\n"
+        f"A package booking keeps {zar(package_avg)} after consumables; a promo booking keeps "
+        f"{zar(promo_avg)}. That is the whole argument: the promo fills the diary and barely pays for "
+        "the room, while packages carry the clinic.\n\n"
+        "This is margin after consumables only. Rent, salaries and equipment are not in these records, "
+        "so it is not profit.\n\n"
+        "Monday: cap promo bookings at a share of each branch's diary that the packages can still fill, "
+        "and put the promo spend behind a package upsell at the point of booking."
+    )
+
+
+def starter_answer(db_path: pathlib.Path, text: str) -> str | None:
+    """The app's own answer to one of the four starter questions, or None."""
+    key = next((name for pattern, name in STARTER_PATTERNS if pattern.search(text or "")), None)
+    if key is None:
+        return None
+    con = duckdb.connect(str(db_path))
+    try:
+        if key == "channels":
+            return _starter_channels(con)
+        if key == "dropoffs":
+            return _starter_dropoffs(con)
+        return _starter_margin(con)
+    finally:
+        con.close()
+
+
 def gaps_markdown(db_path: pathlib.Path) -> str:
     """
     The gap answer as plain Markdown, read straight from the views.
@@ -538,6 +660,7 @@ def build_explorer(db_path: pathlib.Path, llm, narrow: bool = False):
         agents=[ClinicSQLAgent(), ClinicVegaLiteAgent(), ClinicChatAgent()],
         narrow=narrow,
         gap_answer=fallback,
+        db_path=str(db_path),
     )
     pane = ui.__panel__()
     drawer = getattr(ui, "_nav_drawer", None)
