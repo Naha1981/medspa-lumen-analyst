@@ -113,6 +113,163 @@ def invented_names(text: str, allowed: set[str]) -> list[str]:
     return sorted(name for name in found if name.lower() not in allowed)
 
 
+
+# --------------------------------------------------------------------------- #
+# the one-query path: two model calls, no planner
+# --------------------------------------------------------------------------- #
+BUSY_LINE = (
+    "**The assistant is busy right now.** The free model behind this chat has run out of "
+    "quota for the moment, so it cannot answer a typed question. The four questions above "
+    "still answer from your own numbers, the upload still recomputes every figure, and the "
+    "chat will work again once the quota resets."
+)
+
+_SCHEMA_CACHE: dict[str, tuple[str, set[str]]] = {}
+
+SQL_SYSTEM = """You write exactly one DuckDB query and nothing else.
+
+Schema:
+{schema}
+
+Rules:
+- One statement, starting with SELECT or WITH. Never INSERT, UPDATE, DELETE, CREATE, DROP, ATTACH, COPY, PRAGMA or INSTALL.
+- Use only the tables, views and columns listed above. Never invent a name.
+- Amounts are already rand. Do not divide or convert them.
+- Aggregate when the question asks for a total or a comparison.
+- No trailing semicolon, no code fences, no explanation.
+"""
+
+NARRATE_SYSTEM = """You are the analyst for a South African aesthetic clinic with branches in Sandton, Bryanston and Centurion.
+
+You are given a question and the rows a query returned. Answer in two to four short sentences using those numbers and no others.
+
+Rules:
+- Rand is written like R 12 450, with no cents and no decimals.
+- Never name a column or table that is not in the rows you were given.
+- If the rows cannot answer the question, say what is missing instead of guessing.
+- End with one line that starts "Monday:" and names a single concrete action.
+"""
+
+FORBIDDEN_SQL = re.compile(
+    r"\b(insert|update|delete|drop|create|alter|attach|detach|copy|pragma|install|load|export|truncate|call)\b",
+    re.IGNORECASE,
+)
+
+
+def cached_schema(db_path: pathlib.Path) -> tuple[str, set[str]]:
+    """Read the schema once per session instead of on every model call."""
+    key = str(db_path)
+    if key not in _SCHEMA_CACHE:
+        _SCHEMA_CACHE[key] = schema_text(pathlib.Path(db_path))
+    return _SCHEMA_CACHE[key]
+
+
+def safe_sql(text: str) -> str | None:
+    """The single read-only statement in a model reply, or None."""
+    raw = (text or "").strip()
+    raw = re.sub(r"^```[a-zA-Z]*\s*", "", raw)
+    raw = re.sub(r"\s*```$", "", raw).strip()
+    # Check the whole reply first: "CREATE VIEW x AS SELECT 1" would otherwise
+    # pass as soon as the SELECT inside it is found.
+    if FORBIDDEN_SQL.search(raw):
+        return None
+    match = re.search(r"(?is)\b(select|with)\b.*", raw)
+    if not match:
+        return None
+    sql = match.group(0).strip().rstrip(";").strip()
+    if not re.match(r"(?is)^(select|with)\b", sql):
+        return None
+    if FORBIDDEN_SQL.search(sql):
+        return None
+    return sql
+
+
+def _run_sql(db_path: pathlib.Path, sql: str) -> tuple[list[str], list[tuple], str | None]:
+    """Run one statement and return its columns, rows, and any error text."""
+    con = duckdb.connect(str(db_path))
+    try:
+        result = con.execute(sql)
+        columns = [d[0] for d in (result.description or [])]
+        rows = result.fetchmany(200)
+        return columns, rows, None
+    except Exception as exc:
+        return [], [], str(exc).strip().splitlines()[0][:300]
+    finally:
+        con.close()
+
+
+def _cell(value) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, float):
+        return f"{value:,.2f}".rstrip("0").rstrip(".") if abs(value) < 1000 else f"{value:,.0f}".replace(",", " ")
+    return str(value)
+
+
+def rows_markdown(columns: list[str], rows: list[tuple], limit: int = 20) -> str:
+    """A small table for the answer, wide enough to read and no wider."""
+    if not columns:
+        return ""
+    head = "| " + " | ".join(columns) + " |"
+    rule = "|" + "|".join("---" for _ in columns) + "|"
+    body = "\n".join("| " + " | ".join(_cell(v) for v in row) + " |" for row in rows[:limit])
+    return "\n".join([head, rule, body])
+
+
+async def one_query_answer(db_path: pathlib.Path, question: str) -> str | None:
+    """
+    Answer a typed question with two model calls: one SELECT, one narration.
+
+    Lumen's coordinator plans, writes SQL, runs it and narrates in four or five
+    calls, and a free tier runs out in the middle of that. This path asks for
+    one query against the schema, runs it here, and asks for two to four
+    sentences about the rows that came back. It is the fallback for a typed
+    question, so a spent planner can never leave a client with "restate your
+    request".
+    """
+    llm = build_llm()
+    if llm is None or not question.strip():
+        return None
+    schema, _allowed = cached_schema(db_path)
+    system = SQL_SYSTEM.format(schema=schema)
+    messages = [{"role": "user", "content": question}]
+
+    columns: list[str] = []
+    rows: list[tuple] = []
+    error = "no query"
+    for attempt in range(2):
+        try:
+            reply = await llm.invoke(messages, system=system)
+        except Exception:
+            return None
+        sql = safe_sql(reply if isinstance(reply, str) else str(reply))
+        if sql is None:
+            error = "the reply was not a single SELECT statement"
+        else:
+            columns, rows, error = _run_sql(db_path, sql)
+            if error is None:
+                break
+        system = SQL_SYSTEM.format(schema=schema) + (
+            f"\nThe previous attempt failed: {error}\nWrite a corrected query."
+        )
+    if error is not None:
+        return None
+
+    table = rows_markdown(columns, rows)
+    payload = (
+        f"Question: {question}\n\n"
+        f"Rows returned ({len(rows)}):\n{table}"
+    )
+    try:
+        narration = await llm.invoke([{"role": "user", "content": payload}], system=NARRATE_SYSTEM)
+    except Exception:
+        return None
+    text = (narration if isinstance(narration, str) else str(narration)).strip()
+    if not text:
+        return None
+    return f"{text}\n\n{table}\n\n```sql\n{sql}\n```"
+
+
 class MedSpaChatAgent(ChatAgent):
     """
     Narrative agent with a guard.
@@ -212,7 +369,15 @@ class MedSpaExplorer(ExplorerUI):
         if self.gap_answer and GAP_QUESTION.search(text):
             instance.send(self.gap_answer, user="Lumen", respond=False)
             return
-        return await super()._chat_invoke(messages, user, instance)
+        try:
+            return await super()._chat_invoke(messages, user, instance)
+        except Exception:
+            # Lumen's planner or its provider gave up. Answer the question the
+            # short way - one SELECT, one narration - rather than showing a
+            # refusal that reads like a broken app.
+            answer = await one_query_answer(pathlib.Path(self.db_path), text) if self.db_path else None
+            instance.send(answer or BUSY_LINE, user="Lumen", respond=False)
+            return
 
     def _render_main(self):
         main = super()._render_main()
@@ -247,6 +412,11 @@ def zar(value: float | int | None, cents: bool = False) -> str:
 
 GROQ_CANDIDATES = ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
 
+# A probe has to look like the traffic it is predicting. A one-token ping is
+# answered by models that then fail a real request, which is how the app once
+# chose a provider that could not answer a single question.
+PROBE_PROMPT = "Reply with the single word: ready"
+
 
 def _groq_answers(api_key: str, model: str) -> bool:
     """One tiny request: does this model actually answer on this key right now?"""
@@ -256,8 +426,8 @@ def _groq_answers(api_key: str, model: str) -> bool:
         probe = requests.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": model, "max_tokens": 1,
-                  "messages": [{"role": "user", "content": "ok"}]},
+            json={"model": model, "max_tokens": 16,
+                  "messages": [{"role": "user", "content": PROBE_PROMPT}]},
             timeout=8,
         )
     except Exception:  # pragma: no cover - network
@@ -303,8 +473,8 @@ def _openrouter_answers(api_key: str, model: str) -> bool:
         probe = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": model, "max_tokens": 1,
-                  "messages": [{"role": "user", "content": "ok"}]},
+            json={"model": model, "max_tokens": 16,
+                  "messages": [{"role": "user", "content": PROBE_PROMPT}]},
             timeout=10,
         )
     except Exception:  # pragma: no cover - network
@@ -338,8 +508,8 @@ def _google_answers(api_key: str, model: str) -> bool:
         probe = requests.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
             params={"key": api_key},
-            json={"contents": [{"parts": [{"text": "ok"}]}],
-                  "generationConfig": {"maxOutputTokens": 1}},
+            json={"contents": [{"parts": [{"text": PROBE_PROMPT}]}],
+                  "generationConfig": {"maxOutputTokens": 16}},
             timeout=10,
         )
     except Exception:  # pragma: no cover - network
@@ -365,6 +535,20 @@ HOPELESS_ERRORS = (
 # A demoted provider is probed again after this long, so a daily cap that
 # resets puts the fast provider back in front without a restart.
 REPROBE_SECONDS = 600
+
+# How many times one provider is tried for a rate limit, and how long to wait.
+RATE_LIMIT_ATTEMPTS = 2
+RATE_LIMIT_BACKOFF = 2.0
+
+
+RATE_LIMIT = re.compile(r"429|rate limit|rate_limit|quota|too many requests|resource_exhausted", re.I)
+
+
+def is_rate_limit(exc: BaseException) -> bool:
+    """Is this provider telling us to slow down rather than to go away?"""
+    if getattr(exc, "status_code", None) == 429:
+        return True
+    return bool(RATE_LIMIT.search(f"{type(exc).__name__}: {exc}"))
 
 
 def worth_another_provider(exc: BaseException) -> bool:
@@ -475,26 +659,33 @@ class FailoverLlm(Llm):
         await self._reprobe()
         last: BaseException | None = None
         for index, _label, llm, _probe in self._chain():
-            try:
-                output = await llm.invoke(
-                    messages,
-                    system=system,
-                    response_model=response_model,
-                    allow_partial=allow_partial,
-                    model_spec=self._spec_for(llm, model_spec),
-                    tools=tools,
-                    submit_tool=submit_tool,
-                    **input_kwargs,
-                )
-            except Exception as exc:
-                if not worth_another_provider(exc):
-                    raise
-                self._demote(index)
-                last = exc
-                continue
-            self._record(index)
-            self._promote(index)
-            return output
+            for attempt in range(RATE_LIMIT_ATTEMPTS):
+                try:
+                    output = await llm.invoke(
+                        messages,
+                        system=system,
+                        response_model=response_model,
+                        allow_partial=allow_partial,
+                        model_spec=self._spec_for(llm, model_spec),
+                        tools=tools,
+                        submit_tool=submit_tool,
+                        **input_kwargs,
+                    )
+                except Exception as exc:
+                    if not worth_another_provider(exc):
+                        raise
+                    # A per-minute limit clears in seconds; a daily cap does not.
+                    # One short wait is worth it before spending another
+                    # provider's quota on the same question.
+                    if is_rate_limit(exc) and attempt + 1 < RATE_LIMIT_ATTEMPTS:
+                        await asyncio.sleep(RATE_LIMIT_BACKOFF * (attempt + 1))
+                        continue
+                    self._demote(index)
+                    last = exc
+                    break
+                self._record(index)
+                self._promote(index)
+                return output
         raise self._exhausted(last)
 
     async def stream(
@@ -519,29 +710,33 @@ class FailoverLlm(Llm):
         await self._reprobe()
         last: BaseException | None = None
         for index, _label, llm, _probe in self._chain():
-            chunks = []
-            try:
-                async for chunk in llm.stream(
-                    messages=messages,
-                    system=system,
-                    response_model=response_model,
-                    field=field,
-                    model_spec=self._spec_for(llm, model_spec),
-                    tools=tools,
-                    **kwargs,
-                ):
-                    chunks.append(chunk)
-            except Exception as exc:
-                if not worth_another_provider(exc):
-                    raise
-                self._demote(index)
-                last = exc
-                continue
-            self._record(index)
-            self._promote(index)
-            for chunk in chunks:
-                yield chunk
-            return
+            for attempt in range(RATE_LIMIT_ATTEMPTS):
+                chunks = []
+                try:
+                    async for chunk in llm.stream(
+                        messages=messages,
+                        system=system,
+                        response_model=response_model,
+                        field=field,
+                        model_spec=self._spec_for(llm, model_spec),
+                        tools=tools,
+                        **kwargs,
+                    ):
+                        chunks.append(chunk)
+                except Exception as exc:
+                    if not worth_another_provider(exc):
+                        raise
+                    if is_rate_limit(exc) and attempt + 1 < RATE_LIMIT_ATTEMPTS:
+                        await asyncio.sleep(RATE_LIMIT_BACKOFF * (attempt + 1))
+                        continue
+                    self._demote(index)
+                    last = exc
+                    break
+                self._record(index)
+                self._promote(index)
+                for chunk in chunks:
+                    yield chunk
+                return
         raise self._exhausted(last)
 
 
