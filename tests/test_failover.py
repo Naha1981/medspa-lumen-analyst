@@ -13,7 +13,14 @@ import asyncio
 
 import pytest
 
-from app import FailoverLlm, REPROBE_SECONDS, worth_another_provider
+import app as app_module
+from app import FailoverLlm, RATE_LIMIT_ATTEMPTS, REPROBE_SECONDS, worth_another_provider
+
+
+@pytest.fixture(autouse=True)
+def no_backoff(monkeypatch):
+    """A rate limit waits a couple of seconds in production; not in tests."""
+    monkeypatch.setattr(app_module, "RATE_LIMIT_BACKOFF", 0.0)
 
 
 class RateLimited(Exception):
@@ -76,7 +83,9 @@ def test_a_rate_limited_provider_does_not_end_the_question():
     google = FakeProvider("gemini-3.8-flash")
 
     assert ask(chain(groq, google)) == "gemini-3.8-flash answer"
-    assert groq.calls == 1 and google.calls == 1
+    # A rate limit gets one short wait and one more try before the next provider.
+    assert groq.calls == RATE_LIMIT_ATTEMPTS
+    assert google.calls == 1
 
 
 def test_the_stamp_names_the_provider_that_answered():
@@ -112,8 +121,8 @@ def test_the_provider_that_answered_is_tried_first_next_time():
     ask(llm)
     ask(llm)
 
-    # Groq is tried once and then left alone; the working provider carries both.
-    assert groq.calls == 1
+    # Groq is tried, demoted, and then left alone; the working provider carries both.
+    assert groq.calls == RATE_LIMIT_ATTEMPTS
     assert google.calls == 2
 
 
@@ -165,7 +174,7 @@ def test_a_provider_that_still_fails_its_probe_stays_at_the_back():
     ask(llm)
 
     assert llm._resolved_model == "gemini-3.8-flash"
-    assert groq.calls == 1
+    assert groq.calls == RATE_LIMIT_ATTEMPTS
 
 
 # --------------------------------------------------------------------------- #
