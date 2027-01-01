@@ -1113,10 +1113,23 @@ def create_app():
     provenance_pane = pn.pane.HTML("", sizing_mode="stretch_width")
 
     def refresh_provenance():
+        # The sample data is generated at image build time as "the last 90 days",
+        # so its window moves with the build. Saying the window on screen keeps
+        # two demos a week apart explainable instead of looking wrong.
+        window = ""
+        if not state["uploads"]:
+            try:
+                first, last = state["con"].execute(
+                    "SELECT MIN(visit_date), MAX(visit_date) FROM appointments_revenue"
+                ).fetchone()
+                if first and last:
+                    window = f", {first:%d %b %Y} to {last:%d %b %Y}"
+            except Exception:
+                window = ""
         lines = []
         for table in TABLES:
             source = state["uploads"].get(table)
-            label = f"your file: {source}" if source else "sample data (synthetic)"
+            label = f"your file: {source}" if source else f"sample data (synthetic){window}"
             lines.append(f"<tr><td>{table}</td><td>{label}</td></tr>")
         provenance_pane.object = (
             '<table class="ms-map"><thead><tr><th>Table</th><th>Where it came from</th></tr></thead>'
