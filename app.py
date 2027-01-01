@@ -1004,7 +1004,18 @@ class FailoverLlm(Llm):
                 for chunk in chunks:
                     yield chunk if isinstance(chunk, str) else text_of(chunk)
                 return
-        raise self._exhausted(last)
+        # A provider can answer a plain call and still fail a streamed one, and
+        # lumen's planner streams its plan. Ending the question there would send
+        # a working app to the busy line, so the same call is made once without
+        # streaming and its answer is handed over in one piece.
+        try:
+            output = await self.invoke(
+                messages, system=system, response_model=response_model,
+                model_spec=model_spec, tools=tools,
+            )
+        except Exception as exc:
+            raise self._exhausted(last or exc) from exc
+        yield text_of(output)
 
 
 async def _self_test_async(providers) -> None:
