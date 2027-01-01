@@ -359,7 +359,7 @@ PLANNER_ERROR_CARD = re.compile(
 )
 
 
-def clear_planner_card(explorer) -> None:
+def clear_planner_card(explorer, interface) -> None:
     """
     Take the planner's checklist card out of a chat that recovered.
 
@@ -373,8 +373,14 @@ def clear_planner_card(explorer) -> None:
     try:
         coordinator = getattr(explorer, "_coordinator", None)
         layout = getattr(coordinator, "steps_layout", None)
-        if layout is not None:
-            layout.visible = False
+        if layout is None:
+            return
+        layout.visible = False
+        # The streamed card keeps its own icon and timestamp in the chat, so the
+        # message that carries it goes too, leaving nothing where it stood.
+        kept = [obj for obj in list(interface.objects) if getattr(obj, "object", None) is not layout]
+        if len(kept) != len(interface.objects):
+            interface.objects = kept
     except Exception as exc:  # pragma: no cover - UI shape
         logger.warning("could not clear the planner card: %s", scrubbed(exc))
 
@@ -556,7 +562,7 @@ class MedSpaExplorer(ExplorerUI):
                 if self.db_path else None
             )
             if answer:
-                clear_planner_card(self)
+                clear_planner_card(self, instance)
                 drop_planner_errors(instance)
             instance.send(answer or BUSY_LINE, user="Lumen", respond=False)
             return
