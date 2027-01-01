@@ -638,14 +638,35 @@ def mapping_table(report: dict, filename: str) -> str:
 # --------------------------------------------------------------------------- #
 # the app
 # --------------------------------------------------------------------------- #
+BASE_DB_PATH = pathlib.Path(tempfile.gettempdir()) / "medspa-base" / "medspa.duckdb"
+
+
+def base_database() -> pathlib.Path:
+    """
+    Build the sample database once per server process, at a stable path.
+
+    Lumen enriches every table with the model and caches the result against the
+    source URI. A fresh temporary file per session means the cache never hits,
+    so every visitor pays ten model calls before they can type - which is what
+    made the first question take minutes. One stable path per process means the
+    first visitor pays that cost and everyone after them gets it from cache.
+
+    Uploads never touch this file: the moment someone loads their own export the
+    session switches to its own copy (see handle_upload).
+    """
+    if not BASE_DB_PATH.exists():
+        BASE_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        build_database(BASE_DB_PATH, DEFAULT_DATA_DIR)
+    return BASE_DB_PATH
+
+
 def create_app():
     session_dir = pathlib.Path(tempfile.mkdtemp(prefix="medspa-session-"))
     data_dir = session_dir / "data"
     data_dir.mkdir()
     for table in TABLES:
         shutil.copyfile(DEFAULT_DATA_DIR / f"{table}.csv", data_dir / f"{table}.csv")
-    db_path = session_dir / "medspa.duckdb"
-    build_database(db_path, data_dir)
+    db_path = base_database()
 
     state = {
         "db_path": db_path,
@@ -773,9 +794,13 @@ def create_app():
 
         target = report["target_table"]
         frame.to_csv(state["data_dir"] / f"{target}.csv", index=False)
-        build_database(state["db_path"], state["data_dir"])
+        # From here on this session reads its own database: the shared one is
+        # never written to, so one visitor's export cannot reach another's.
+        session_db = session_dir / "medspa-upload.duckdb"
+        build_database(session_db, state["data_dir"])
+        state["db_path"] = session_db
         state["con"].close()
-        state["con"] = duckdb.connect(str(state["db_path"]))
+        state["con"] = duckdb.connect(str(session_db))
         state["uploads"][target] = name
 
         upload_status.object = mapping_table(report, name)
