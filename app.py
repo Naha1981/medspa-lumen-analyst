@@ -205,7 +205,7 @@ class MedSpaExplorer(ExplorerUI):
         """
         text = messages if isinstance(messages, str) else ""
         if self.db_path:
-            answer = starter_answer(pathlib.Path(self.db_path), text)
+            answer = starter_answer(pathlib.Path(self.db_path), text, narrow=self.narrow)
             if answer:
                 instance.send(answer, user="Lumen", respond=False)
                 return
@@ -694,7 +694,24 @@ STARTER_PATTERNS = (
 )
 
 
-def _starter_channels(con) -> str:
+def _phone_rows(heading: str, rows: list[tuple[str, list[tuple[str, str]]]]) -> str:
+    """
+    The same numbers as the table, stacked for a phone.
+
+    A six-column table in a 296px chat bubble squeezes each column to about
+    fifty pixels, which breaks "Booked" into "Bo ost". Under 600px the rows are
+    written as a heading and one labelled line per figure instead, so every
+    label and number is readable without a horizontal scroll.
+    """
+    blocks = []
+    for title, pairs in rows:
+        lines = [f"**{title}**"]
+        lines.extend(f"- {label}: {value}" for label, value in pairs)
+        blocks.append("\n".join(lines))
+    return f"**{heading}**\n\n" + "\n\n".join(blocks)
+
+
+def _starter_channels(con, narrow: bool = False) -> str:
     rows = con.execute("""
         SELECT channel, SUM(leads), SUM(converted_bookings),
                ROUND(SUM(package_and_retail_rev_zar)), ROUND(AVG(rebook_rate_60d), 1),
@@ -707,10 +724,28 @@ def _starter_channels(con) -> str:
     )
     best = rows[0]
     promo = next((r for r in rows if r[0] == "Instagram Ads"), rows[-1])
+    if narrow:
+        stacked = _phone_rows(
+            "Which channel brings clients who come back, not just R199 promo clicks",
+            [
+                (channel, [
+                    ("Enquiries", f"{int(leads)}"),
+                    ("Booked", f"{int(converted)}"),
+                    ("Package + retail revenue", zar(rev)),
+                    ("60-day rebook", f"{rate or 0:.1f}%"),
+                    ("Under 14 days, not judgeable", f"{int(recent)}"),
+                ])
+                for channel, leads, converted, rev, rate, recent in rows
+            ],
+        )
+    else:
+        stacked = (
+            "**Which channel brings clients who come back, not just R199 promo clicks**\n\n"
+            "| Channel | Enquiries | Booked | Package + retail revenue | 60-day rebook | Under 14 days, not judgeable |\n"
+            "|---|---|---|---|---|---|\n" + lines
+        )
     return (
-        "**Which channel brings clients who come back, not just R199 promo clicks**\n\n"
-        "| Channel | Enquiries | Booked | Package + retail revenue | 60-day rebook | Under 14 days, not judgeable |\n"
-        "|---|---|---|---|---|---|\n" + lines + "\n\n"
+        stacked + "\n\n"
         f"{best[0]} is the strongest channel on money kept, at {zar(best[3])} of package and retail "
         f"revenue and a {best[4] or 0:.1f}% rebook rate. {promo[0]} brings volume "
         f"({int(promo[1])} enquiries) but only {zar(promo[3])} of package and retail revenue: it is "
@@ -722,7 +757,7 @@ def _starter_channels(con) -> str:
     )
 
 
-def _starter_dropoffs(con) -> str:
+def _starter_dropoffs(con, narrow: bool = False) -> str:
     rows = con.execute("""
         SELECT branch, dropoffs, whatsapp_dropoffs, instagram_dropoffs,
                ROUND(avg_package_value_zar), ROUND(est_lost_package_value_zar), oldest_dropoff
@@ -734,10 +769,29 @@ def _starter_dropoffs(con) -> str:
     )
     worst = rows[0]
     total_lost = sum(r[5] for r in rows)
+    if narrow:
+        stacked = _phone_rows(
+            "WhatsApp and Instagram enquiries that never became a booking, by branch",
+            [
+                (branch, [
+                    ("Never booked", f"{int(total)}"),
+                    ("WhatsApp", f"{int(wa)}"),
+                    ("Instagram", f"{int(ig)}"),
+                    ("Average package", zar(avg)),
+                    ("Estimated lost package value", zar(lost)),
+                    ("Oldest unanswered", f"{oldest}"),
+                ])
+                for branch, total, wa, ig, avg, lost, oldest in rows
+            ],
+        )
+    else:
+        stacked = (
+            "**WhatsApp and Instagram enquiries that never became a booking, by branch**\n\n"
+            "| Branch | Never booked | WhatsApp | Instagram | Average package | Estimated lost package value | Oldest unanswered |\n"
+            "|---|---|---|---|---|---|---|\n" + lines
+        )
     return (
-        "**WhatsApp and Instagram enquiries that never became a booking, by branch**\n\n"
-        "| Branch | Never booked | WhatsApp | Instagram | Average package | Estimated lost package value | Oldest unanswered |\n"
-        "|---|---|---|---|---|---|---|\n" + lines + "\n\n"
+        stacked + "\n\n"
         f"{int(sum(r[1] for r in rows))} enquiries across the three branches never converted, worth about "
         f"{zar(total_lost)} in packages at each branch's own average package price. {worst[0]} is the "
         f"worst at {int(worst[1])}, and the oldest of those has been sitting since {worst[6]}.\n\n"
@@ -748,7 +802,7 @@ def _starter_dropoffs(con) -> str:
     )
 
 
-def _starter_margin(con) -> str:
+def _starter_margin(con, narrow: bool = False) -> str:
     rows = con.execute("""
         SELECT branch, service_category, COUNT(*),
                ROUND(SUM(revenue_zar + retail_upsell_zar - consumables_cost_zar)),
@@ -765,10 +819,26 @@ def _starter_margin(con) -> str:
     package = [r for r in rows if r[1] == "Package"]
     promo_avg = sum(r[4] for r in promo) / max(len(promo), 1)
     package_avg = sum(r[4] for r in package) / max(len(package), 1)
+    if narrow:
+        stacked = _phone_rows(
+            "Net margin after consumables: Promos against Packages, by branch",
+            [
+                (f"{branch} - {category}", [
+                    ("Bookings", f"{int(count)}"),
+                    ("Margin after consumables", zar(margin)),
+                    ("Margin per booking", zar(avg)),
+                ])
+                for branch, category, count, margin, avg in rows
+            ],
+        )
+    else:
+        stacked = (
+            "**Net margin after consumables: Promos against Packages, by branch**\n\n"
+            "| Branch | Category | Bookings | Margin after consumables | Margin per booking |\n"
+            "|---|---|---|---|---|\n" + lines
+        )
     return (
-        "**Net margin after consumables: Promos against Packages, by branch**\n\n"
-        "| Branch | Category | Bookings | Margin after consumables | Margin per booking |\n"
-        "|---|---|---|---|---|\n" + lines + "\n\n"
+        stacked + "\n\n"
         f"A package booking keeps {zar(package_avg)} after consumables; a promo booking keeps "
         f"{zar(promo_avg)}. That is the whole argument: the promo fills the diary and barely pays for "
         "the room, while packages carry the clinic.\n\n"
@@ -779,7 +849,7 @@ def _starter_margin(con) -> str:
     )
 
 
-def starter_answer(db_path: pathlib.Path, text: str) -> str | None:
+def starter_answer(db_path: pathlib.Path, text: str, narrow: bool = False) -> str | None:
     """The app's own answer to one of the four starter questions, or None."""
     key = next((name for pattern, name in STARTER_PATTERNS if pattern.search(text or "")), None)
     if key is None:
@@ -787,10 +857,10 @@ def starter_answer(db_path: pathlib.Path, text: str) -> str | None:
     con = duckdb.connect(str(db_path))
     try:
         if key == "channels":
-            return _starter_channels(con)
+            return _starter_channels(con, narrow=narrow)
         if key == "dropoffs":
-            return _starter_dropoffs(con)
-        return _starter_margin(con)
+            return _starter_dropoffs(con, narrow=narrow)
+        return _starter_margin(con, narrow=narrow)
     finally:
         con.close()
 
