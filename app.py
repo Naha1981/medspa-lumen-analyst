@@ -829,6 +829,38 @@ class FailoverLlm(Llm):
         raise self._exhausted(last)
 
 
+async def _self_test_async(providers) -> None:
+    """
+    Ask every provider one plain question and log what came back.
+
+    The chain swallows each provider's failure so a question can fail over, and
+    that also hides why. This runs once per process, in its own thread, so the
+    startup logs say which provider answered and what the ones that did not
+    actually said.
+    """
+    for label, llm, _probe in providers:
+        try:
+            out = await llm.invoke(
+                [{"role": "user", "content": "Reply with the single word: ready"}], system=""
+            )
+            logger.warning("self-test %s -> %r", label, None if out is None else str(out)[:200])
+        except Exception as exc:
+            logger.warning("self-test %s -> %s", label, scrubbed(exc))
+
+
+def _start_self_test(providers) -> None:
+    """Run the provider self-test off the request path, once per process."""
+    import threading
+
+    def run() -> None:
+        try:
+            asyncio.run(_self_test_async(providers))
+        except Exception as exc:  # pragma: no cover - diagnostics only
+            logger.warning("self-test crashed: %s", scrubbed(exc))
+
+    threading.Thread(target=run, name="llm-self-test", daemon=True).start()
+
+
 def build_llm():
     """
     The free model chain: Groq, then Google AI Studio, then OpenRouter.
@@ -878,6 +910,7 @@ def build_llm():
 
     logger.warning("free model chain: %s", ", ".join(label for label, _l, _p in providers))
     chain = FailoverLlm(providers)
+    _start_self_test(providers)
     _LLM_CACHE["model"] = providers[0][0]
     _LLM_CACHE["llm"] = chain
     return chain
