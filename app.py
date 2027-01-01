@@ -1112,24 +1112,32 @@ def create_app():
     upload_status = pn.pane.HTML("", sizing_mode="stretch_width")
     provenance_pane = pn.pane.HTML("", sizing_mode="stretch_width")
 
+    def data_window() -> str:
+        """The date range actually in the session database, whatever its source."""
+        try:
+            first, last = state["con"].execute(
+                "SELECT MIN(visit_date), MAX(visit_date) FROM appointments_revenue"
+            ).fetchone()
+        except Exception:
+            return ""
+        if not first or not last:
+            return ""
+        return f"{first:%d %b %Y} to {last:%d %b %Y}"
+
     def refresh_provenance():
-        # The sample data is generated at image build time as "the last 90 days",
-        # so its window moves with the build. Saying the window on screen keeps
-        # two demos a week apart explainable instead of looking wrong.
-        window = ""
-        if not state["uploads"]:
-            try:
-                first, last = state["con"].execute(
-                    "SELECT MIN(visit_date), MAX(visit_date) FROM appointments_revenue"
-                ).fetchone()
-                if first and last:
-                    window = f", {first:%d %b %Y} to {last:%d %b %Y}"
-            except Exception:
-                window = ""
+        # Every row says where its numbers came from and over what window. The
+        # sample set is pinned at build time, so the window never drifts; the
+        # moment a file is loaded each table switches to the client's own file
+        # name and that file's own dates, so sample numbers can never be
+        # mistaken for the clinic's.
+        window = data_window()
         lines = []
         for table in TABLES:
             source = state["uploads"].get(table)
-            label = f"your file: {source}" if source else f"sample data (synthetic){window}"
+            if source:
+                label = f"<strong>your file:</strong> {source}" + (f", {window}" if window else "")
+            else:
+                label = "sample data (synthetic)" + (f", {window}" if window else "")
             lines.append(f"<tr><td>{table}</td><td>{label}</td></tr>")
         provenance_pane.object = (
             '<table class="ms-map"><thead><tr><th>Table</th><th>Where it came from</th></tr></thead>'
