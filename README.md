@@ -65,19 +65,44 @@ data is synthetic and labelled SAMPLE DATA on every screen.
 
 1. **Groq free tier** - `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`, then
    `qwen/qwen3.8-27b`. `GROQ_MODEL` pins one.
-2. **OpenRouter free models** - only reached when every Groq model is out of
-   quota. The model is probed at start-up (`~recursive/flint-latest:free`, then
-   `z-ai/glm-latest:free`), because OpenRouter's free list changes weekly.
-   `OPENROUTER_MODEL` pins one.
+2. **Google AI Studio** - `gemini-3.8-flash`, then `gemini-3.6-flash`, then
+   `gemini-3.1-flash-lite`. `GOOGLE_MODEL` pins one.
+3. **OpenRouter free models** - `~recursive/flint-latest:free`, then
+   `z-ai/glm-latest:free`. `OPENROUTER_MODEL` pins one.
 
-Each provider is probed with a single tiny request at start-up and the first one
-that answers serves the session, so a spent daily cap degrades to the next
-provider instead of an empty screen. Keys come from his vault as
-`GROQ_API_KEY` and `OPENROUTER_API_KEY`; nothing signs up for anything.
+Every provider is probed with one tiny live request at start-up, and the ones
+that answer are tried first. The chain is not just a start-up choice: if a
+provider returns a 429, times out, drops the connection or rejects its key
+**in the middle of a question**, that same question is retried on the next
+provider instead of failing. The provider that actually answered is the name
+Lumen stamps under the answer (`(used gemini-3.8-flash)`), so the stamp never
+credits a provider that did not run. A provider that failed is moved to the
+back and probed again ten minutes later, so a daily cap that resets puts the
+fast provider back in front without a restart.
 
-**Which model produced the screenshots in this repo:** `openai/gpt-oss-120b`
-(the four starter-question shots), except the phone-width question 1, which was
-`openai/gpt-oss-20b` after the big model's daily cap was spent.
+Answers are buffered before they are painted, for the same reason: a stream
+that dies halfway cannot be resumed on another model without mixing two
+answers into one screen, so the app waits for one provider to finish and shows
+that answer whole.
+
+Keys come from his vault as `GROQ_API_KEY`, `GOOGLE_API_KEY` and
+`OPENROUTER_API_KEY`; nothing here signs up for anything or pays for anything.
+
+**Which model produced the screenshots in this repo:** question 1 on the public
+URL was `openai/gpt-oss-120b`, then `openai/gpt-oss-20b` after the big model's
+daily cap was spent, and finally `gemini-3.8-flash` once Groq's tier was fully
+exhausted. Questions 2, 3 and 4 are rendered by the app from the DuckDB views,
+so they carry no model stamp at all.
+
+## Deployment: one process per instance
+
+The app keeps one DuckDB file per process (`/tmp/medspa-base/medspa.duckdb`) and
+one provider chain per process, and an upload switches the session to its own
+copy. Both are per-process state. Run it as **one process per instance** - the
+Render service is a single free instance - and do not scale it to several
+workers or replicas without moving the database and the chain to something
+shared first. `panel serve app.py` is one process; adding `--num-procs 2`
+would give two independent apps behind one port.
 
 ## Tests
 
@@ -85,23 +110,32 @@ provider instead of an empty screen. Keys come from his vault as
 pytest tests -v
 ```
 
+`tests/test_failover.py` covers the provider chain with fake providers: a 429, a
+timeout, a dead key and a stream that dies halfway each move the question to the
+next provider, the stamp follows the provider that answered, and a bug in our
+own code is still raised instead of being retried three times.
+
 ## Known limits (read before demoing)
 
 * **Groq's free tier caps requests per day per model** (100 for `openai/gpt-oss-120b`
   at the time of writing). One question costs several requests, so a heavy day of
-  testing can exhaust the cap and the app will say "connecting to Groq failed"
-  until it resets. The app probes each model in turn at start-up and uses the
-  first that still has quota (`GROQ_MODEL` pins one).
-* **The fourth starter question is answered in the app, not by the model.** "What
-  data is missing or unattributed before I cut my TikTok budget?" is rendered
-  from `v_data_gaps` and `v_channel_roas` in a panel under the chat, so the
-  answer is exact and cannot be embellished. Asking it in the chat works too,
-  but the panel is the answer of record.
+  testing can exhaust every Groq model. That no longer breaks a question: the
+  call moves to Google AI Studio, then OpenRouter, and the answer names the
+  provider that produced it. What it does cost is speed - the exhausted provider
+  still takes one request to discover, so the first answer after a cap is a
+  second or two slower.
+* **All four starter questions are answered by the app, not by the model.**
+  They are rendered from the DuckDB views (`v_channel_roas`,
+  `v_whatsapp_dropoff_by_branch`, `v_kpi_branch`, `v_data_gaps`), so the numbers
+  are exact and cannot be embellished. A planner that refuses cannot break the
+  first thing a stranger clicks. The open chat box is still the model's job:
+  typing the same question in the chat goes through Lumen as normal.
 * **Mobile layout.** The app shell (header, KPI cards, upload, gaps panel) is
-  mobile-first and clean at 390x844. Lumen's navigation drawer is hidden below
-  900px so it cannot cover an answer, and the explorer has a min-height so it
-  cannot collapse when a card sits under it. The remaining gap is Lumen's own
-  chat/chart split: it stays side by side on a phone, so the answer column is
-  narrow. A rule that stacked every flex row inside the explorer was tried and
-  removed - it collapsed Lumen's splash so the starter questions could not be
-  tapped.
+  mobile-first, and the explorer's chat/output split is rebuilt vertically below
+  900px so the answer runs full width with the SQL and table underneath it.
+  Lumen's navigation drawer is hidden below 900px so it cannot cover an answer.
+  A rule that stacked every flex row inside the explorer was tried and removed -
+  it collapsed Lumen's splash so the starter questions could not be tapped.
+* **Sample data is synthetic** (fixed seed, no personal data, POPIA). Every
+  screen that shows it is labelled SAMPLE DATA; the upload replaces it with the
+  clinic's own export.
